@@ -27,7 +27,14 @@
   		"zeroedPosition": [0, 0, 0.33]
   	},
   	{
-  		"zeroedRotations": [],
+  		"zeroedRotations": [
+  		{
+  			"axis": "z", "degrees": -90
+  		},
+  		{
+  			"axis": "y", "degrees": 80
+  		}
+  		],
   		"zeroedPosition": [0, 0, 0]
   	}
   ]
