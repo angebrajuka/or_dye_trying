@@ -1,0 +1,34 @@
+{
+  "name": "or_dye_trying",
+  "isFTC": false,
+  "disableSimplification": false, 
+  "rotations": [],
+  "position": [0, 0, 0.04],
+  "cameras": [],
+  "components": [
+  	{
+  		"zeroedRotations": [],
+  		"zeroedPosition": [0, 0, 0.04]
+  	},
+  	{
+  		"zeroedRotations": [
+	  		{
+	  			"axis": "y", "degrees": -14
+	  		}
+  		],
+  		"zeroedPosition": [0, 0, 0]
+  	},
+  	{
+  		"zeroedRotations": [
+	  		{
+	  			"axis": "z", "degrees": -90
+	  		}
+  		],
+  		"zeroedPosition": [0, 0, 0.33]
+  	},
+  	{
+  		"zeroedRotations": [],
+  		"zeroedPosition": [0, 0, 0]
+  	}
+  ]
+}
