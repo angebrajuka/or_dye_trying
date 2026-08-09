@@ -1,0 +1,201 @@
+// Copyright (c) FIRST and other WPILib contributors.
+// Open Source Software; you can modify and/or share it under the terms of
+// the WPILib BSD license file in the root directory of this project.
+
+#include <frc/DriverStation.h>
+#include <frc/smartdashboard/SmartDashboard.h>
+
+#include "dave/dave_robot.hpp"
+#include "dave/auto_selector.hpp"
+#include "dave/juice.hpp"
+
+#include "config.hpp"
+#include "constants.hpp"
+#include "autos.hpp"
+#include "stats_tracking.hpp"
+
+#include "subsystems/swerve.hpp"
+#include "subsystems/intake.hpp"
+#include "subsystems/dye.hpp"
+#include "subsystems/shooter.hpp"
+#include "subsystems/vision.hpp"
+#include "subsystems/leds.hpp"
+
+#include "sim.hpp"
+
+#include <iostream>
+
+#define PRAC_BOT_SRL_NUMBER ""
+
+static auto_selector selector{ auton1 };
+static schedulable *auto_routine = nullptr;
+
+frc::PowerDistribution PDH{ 1, frc::PowerDistribution::ModuleType::kRev };
+
+
+void robot_init() {
+    bool is_comp_bot = frc::RobotController::GetSerialNumber() != PRAC_BOT_SRL_NUMBER || frc::RobotBase::IsSimulation();
+    frc::SmartDashboard::PutBoolean( "health/is_comp", is_comp_bot );
+    if( !is_comp_bot ) {
+        cfg::prac_bot_configs();
+    }
+
+    field::field_symmetry = field::symmetry_type::ROTATIONAL;
+
+    swerve::init();
+    intake::init();
+    dye::init();
+    shooter::init();
+    leds::init();
+
+    stats_tracking::stats_init();
+}
+
+
+void tele_init() {
+
+}
+
+void teleop_periodic() {
+
+    if( auto_routine ) {
+        if( oi::driver_any_input() ) {
+            auto_routine->cancel();
+        }
+        auto_routine->process();
+    }
+
+    // if( oi::xbox_driver.GetYButton() ) {
+
+    //     swerve::x_lock();
+
+    // } else {
+
+        if( oi::xbox_driver.GetAButton() ) {
+            swerve::pid_arc( vec2{2, 2}, vec2{3, 3} );
+        } else if( oi::get_left_stick_driver().length_squared() > 0.001 ) {
+            swerve::strafe_tele();
+        }
+
+        auto right_stick = oi::get_right_stick_driver();
+        if( oi::xbox_driver.GetXButton() ) {
+            swerve::snap_towards( vec2{6, 7} );
+        } else if( right_stick.length() > 0.5 ) {
+            vec2 snap_dir = right_stick.closest_from({ vec2{1,0}, vec2{0,1}, vec2{-1,0}, vec2{0,-1} });
+            if( field::is_bot_red() ) {
+                snap_dir *= -1;
+            }
+            swerve::snap_heading( snap_dir.theta(),
+                swerve::heading_snap_params{}
+                //swerve::turn_constraints{ .max_speed = 180_deg_per_s }
+            );
+        } else if( std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
+            swerve::turn_tele();
+        }
+    // }
+}
+
+void tele_exit() {
+
+}
+
+
+void auton_init() {
+    auto_routine = selector.get_selected().to_schedule;
+    if( auto_routine ) {
+        auto_routine->schedule();
+    }
+}
+
+void autonomous_periodic() {
+    if( auto_routine ) {
+        auto_routine->process();
+    }
+}
+
+void auton_exit() {
+
+}
+
+
+void disabled_init() {
+    swerve::strafe_idle();
+    swerve::turn_idle();
+}
+
+void disabled_periodic() {
+    selector.disabled_periodic();
+    bool close_enough = true;
+    if( selector.get_selected().preferred_starting_pose.has_value() ) {
+        pose2d preferred = selector.get_selected().preferred_starting_pose.value();
+        vec2 xy_diff = preferred.xy - swerve::get_vec2();
+        units::degree_t heading_diff = wrap_angle( preferred.heading - swerve::get_heading() );
+        close_enough = xy_diff.length() < 0.1 && units::math::abs( heading_diff ) < 5_deg;
+    }
+    frc::SmartDashboard::PutBoolean( "health/auto_lineup", close_enough );
+}
+
+void disabled_exit() {
+
+}
+
+void test_init() {
+    swerve::disable();
+}
+
+void test_periodic() {}
+
+void test_exit() {
+    swerve::enable();
+}
+
+void robot_periodic() {
+    juice::update( PDH );
+    vision::read_inputs();
+    swerve::read_inputs();
+    shooter::read_inputs();
+    intake::read_inputs();
+    dye::read_inputs();
+
+    if( frc::DriverStation::IsTeleopEnabled() ) {
+        teleop_periodic();
+    } else if( frc::DriverStation::IsAutonomousEnabled() ) {
+        autonomous_periodic();
+    } else if( frc::DriverStation::IsTestEnabled() ) {
+        test_periodic();
+    } else if( frc::DriverStation::IsDisabled() ) {
+        disabled_periodic();
+    }
+
+    if( oi::xbox_driver.GetPOV() == 180 ) {
+        swerve::swerve_hardware().ResetRotation( frc::Rotation2d{ (units::radian_t) blue_heading{ 0_rad } } );
+    }
+
+    swerve::handle_states();
+    shooter::handle_states();
+    intake::handle_states();
+    dye::handle_states();
+
+    swerve::set_outputs();
+    shooter::set_outputs();
+    intake::set_outputs();
+    dye::set_outputs();
+    leds::set_outputs();
+
+    if( frc::RobotBase::IsSimulation() ) {
+        dye::sim_periodic();
+        intake::sim_periodic();
+        shooter::sim_periodic();
+        sim_update_components();
+    }
+
+    swerve::update_dashboard();
+    stats_tracking::stats_update();
+}
+
+
+#ifndef RUNNING_FRC_TESTS
+int main() {
+    return frc::StartRobot< dave_robot<k_control_dts> >();
+}
+#endif
