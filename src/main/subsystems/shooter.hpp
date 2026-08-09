@@ -114,7 +114,7 @@ namespace shooter {
     }
 
     void handle_states() {
-        wants_balls = oi::xbox_driver.GetYButton();
+        // wants_balls = oi::xbox_driver.GetYButton();
     }
 
     // robot-relative 3d ball exit velocity

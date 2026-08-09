@@ -326,7 +326,7 @@ namespace swerve {
                 vec2 pose = get_vec2();
                 vec2 towards_target = snap_target - pose;
                 vec2 speeds = get_field_speeds().xy_output;
-                heading_snap_target = towards_target.theta();
+                heading_snap_target = towards_target.theta() + snap_target_offset;
 
                 vec2 speeds_towards_target = speeds.projected_onto( towards_target );
                 vec2 speeds_perpendicular = speeds - speeds_towards_target;

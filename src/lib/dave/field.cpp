@@ -107,8 +107,15 @@ blue_heading::operator units::radian_t() const {
 red_pose2d::red_pose2d( vec2 red_vec, units::radian_t red_angle )
 : red_coords{ red_vec, red_angle } {}
 
+red_pose2d::red_pose2d( pose2d red_coords )
+: red_coords{ red_coords } {}
+
 red_pose2d::operator pose2d() const {
     return field::auto_flip( red_coords );
+}
+
+red_pose2d::operator blue_pose2d() const {
+    return blue_pose2d{ field::flip( red_coords ) };
 }
 
 
@@ -116,6 +123,13 @@ red_pose2d::operator pose2d() const {
 blue_pose2d::blue_pose2d( vec2 blue_vec, units::radian_t blue_angle )
 : blue_coords{ blue_vec, blue_angle } {}
 
+blue_pose2d::blue_pose2d( pose2d blue_coords )
+: blue_coords{ blue_coords } {}
+
 blue_pose2d::operator pose2d() const {
     return field::auto_flip( field::flip( blue_coords ) );
+}
+
+blue_pose2d::operator red_pose2d() const {
+    return red_pose2d{ field::flip( blue_coords ) };
 }

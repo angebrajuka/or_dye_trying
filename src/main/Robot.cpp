@@ -27,7 +27,7 @@
 
 #define PRAC_BOT_SRL_NUMBER ""
 
-static auto_selector selector{ auton1 };
+static auto_selector selector{ trench_home_depot };
 static schedulable *auto_routine = nullptr;
 
 frc::PowerDistribution PDH{ 1, frc::PowerDistribution::ModuleType::kRev };
@@ -71,9 +71,9 @@ void teleop_periodic() {
 
     // } else {
 
-        if( oi::xbox_driver.GetAButton() ) {
-            swerve::pid_arc( vec2{2, 2}, vec2{3, 3} );
-        } else if( oi::get_left_stick_driver().length_squared() > 0.001 ) {
+        shooter::wants_balls = oi::xbox_driver.GetAButton();
+
+        if( oi::get_left_stick_driver().length_squared() > 0.001 ) {
             swerve::strafe_tele();
         }
 
@@ -101,7 +101,11 @@ void tele_exit() {
 
 
 void auton_init() {
-    auto_routine = selector.get_selected().to_schedule;
+    auto auton = selector.get_selected();
+    if( frc::RobotBase::IsSimulation() && auton.preferred_starting_pose.has_value() ) {
+        swerve::reset_odometry( selector.get_selected().preferred_starting_pose.value() );
+    }
+    auto_routine = auton.to_schedule;
     if( auto_routine ) {
         auto_routine->schedule();
     }

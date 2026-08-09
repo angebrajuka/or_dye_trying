@@ -3,35 +3,92 @@
 #include "dave/schedulable.hpp"
 #include "dave/timed_fsm_auton.hpp"
 #include "subsystems/swerve.hpp"
+#include "subsystems/shooter.hpp"
 #include "dave/auto_selector.hpp"
 #include "dave/field.hpp"
 
 struct : public timed_fsm_auton {
     std::optional<red_pose2d> preferred_starting_pose() override {
-        return red_pose2d{ vec2{ 3, 4 }, 0_deg };
+        return blue_pose2d{ vec2{ 4.304, 7.5 }, -90_deg };
     }
 
     std::string dashboard_name() override {
-        return "first auton";
+        return "trench_home_depot";
     }
 
     void handle_state( int state ) override {
         switch( state ) {
-            case 0:
-                swerve::pid_line( red_vec2{3, 3}, red_vec2{-3, 1}, swerve::pid_to_point_params{}, swerve::strafe_constraints{ .max_speed=3_mps } );
-                swerve::snap_towards( red_vec2{1, 1} );
-                if( swerve::is_at_point() ) {
+
+            // EXIT TRENCH
+            case 0: {
+                swerve::pid_to_point( blue_vec2{6.167, 7.5}, swerve::pid_to_point_params{}, swerve::strafe_constraints{} );
+                swerve::snap_heading( blue_heading{ -90_deg } );
+                if( swerve::is_at_point( 12_in ) ) {
                     increment_state();
                 }
-                break;
-            case 1:
-                swerve::pid_arc( red_vec2{6, 7}, red_vec2{0.466, 4.877}, swerve::pid_to_point_params{}, swerve::strafe_constraints{ .max_speed=3_mps } );
-                if( has_state_passed( 0.5_s ) ) {
-                    swerve::snap_heading( red_heading{ 45_deg } );
-                } else {
-                    swerve::turn_idle();
+            } break;
+
+            // TOWARDS CENTER
+            case 1: {
+                swerve::pid_to_point( blue_vec2{8.11, 6.84}, swerve::pid_to_point_params{ .feedforward=0.25 }, swerve::strafe_constraints{} );
+                swerve::snap_heading( blue_heading{ -90_deg } );
+                if( swerve::is_at_point( 24_in ) ) {
+                    increment_state();
                 }
-                break;
+            } break;
+
+            // BEAUTIFUL ARC
+            case 2: {
+                auto arc_center = blue_vec2{4.2, 6.84};
+                swerve::pid_arc( blue_vec2{7.37, 4.79}, arc_center, swerve::pid_to_point_params{}, swerve::strafe_constraints{ .max_speed=2.5_mps } );
+                swerve::snap_towards( arc_center, 90_deg );
+                if( swerve::is_at_point( 6.7_in ) ) {
+                    increment_state();
+                }
+            } break;
+
+            // TOWARDS BUMP
+            case 3: {
+                swerve::pid_to_point( blue_vec2{5.83, 5.54}, swerve::pid_to_point_params{ .feedforward=0.25 }, swerve::strafe_constraints{} );
+                swerve::snap_heading( blue_heading{ 180_deg } );
+                if( swerve::is_at_point( 12_in ) ) {
+                    increment_state();
+                }
+            } break;
+
+            // CROSS BUMP
+            case 4: {
+                swerve::pid_to_point( blue_vec2{3.1, 5.54}, swerve::pid_to_point_params{ .feedforward=0.25 }, swerve::strafe_constraints{ .max_speed=2.5_mps } );
+                swerve::snap_heading( blue_heading{ 180_deg } );
+                if( swerve::is_at_point( 12_in ) ) {
+                    increment_state();
+                }
+            } break;
+
+            // SILLY STRING
+            case 5: {
+                swerve::pid_to_point( blue_vec2{3.2, 7.4}, swerve::pid_to_point_params{ .feedforward=0.25 }, swerve::strafe_constraints{ .max_speed=0.67_mps } );
+                swerve::snap_heading( blue_heading{ !has_state_passed( 1_s ) ? 90_deg : 0_deg }, swerve::heading_snap_params{}, swerve::turn_constraints{ .max_speed=67_deg_per_s } );
+                shooter::wants_balls = true;
+                if( swerve::is_at_point( 6_in ) ) {
+                    increment_state();
+                }
+            } break;
+
+            // SILLY STRING 2
+            case 6: {
+                swerve::pid_to_point( blue_vec2{4.26, 7.4}, swerve::pid_to_point_params{ .feedforward=0.25 }, swerve::strafe_constraints{ .max_speed=0.67_mps } );
+                swerve::snap_heading( blue_heading{ 0_deg }, swerve::heading_snap_params{}, swerve::turn_constraints{ .max_speed=67_deg_per_s } );
+                if( swerve::is_at_point( 6_in ) ) {
+                    shooter::wants_balls = false;
+                    increment_state();
+                }
+            } break;
+
+            case 7: {
+                swerve::strafe_idle();
+            } break;
+
         }
     }
-} auton1;
+} trench_home_depot;

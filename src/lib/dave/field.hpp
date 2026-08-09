@@ -66,16 +66,22 @@ struct blue_heading {
     operator units::radian_t() const;
 };
 
+struct blue_pose2d;
+
 struct red_pose2d {
     pose2d red_coords;
 
     red_pose2d( vec2 red_vec, units::radian_t red_angle );
+    red_pose2d( pose2d red_coords );
     operator pose2d() const;
+    operator blue_pose2d() const;
 };
 
 struct blue_pose2d {
     pose2d blue_coords;
 
     blue_pose2d( vec2 blue_vec, units::radian_t blue_angle );
+    blue_pose2d( pose2d blue_coords );
     operator pose2d() const;
+    operator red_pose2d() const;
 };
