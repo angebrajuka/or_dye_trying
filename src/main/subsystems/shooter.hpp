@@ -1,9 +1,13 @@
 #pragma once
 
-#include <dave/ctre_common.hpp>
-#include <dave/units_common.hpp>
+#include "dave/ctre_common.hpp"
+#include "dave/units_common.hpp"
 
-#include <dave/preferences.hpp>
+#include "ballz_sim.hpp"
+
+#include "dave/preferences.hpp"
+
+#include "dave/shotmap.hpp"
 
 #include "config.hpp"
 #include "constants.hpp"
@@ -17,6 +21,11 @@ namespace shooter {
 
     };
 
+    enum class shot_type {
+        HUB,
+        PASS,
+    };
+
     // HARDWARE
     static CANcoder crt_little{ cfg::can_crt_little, cfg::canivore };
     static CANcoder crt_big{ cfg::can_crt_big, cfg::canivore };
@@ -27,50 +36,128 @@ namespace shooter {
 
     // STATUS SIGNALS
     static auto &owl_pos = owl.GetPosition( false );
+    static auto &hood_pos = hood.GetPosition( false );
 
     // CONTROL REQUESTS
     static auto owl_request = PositionVoltage{ 0_deg }
         .WithSlot( 0 )
         .WithEnableFOC( true );
+    static auto hood_request = PositionVoltage{ 0_deg }
+        .WithSlot( 0 )
+        .WithEnableFOC( true );
+    static auto flywheel_idle_request = TorqueCurrentFOC{ 5_A }
+        .WithMaxAbsDutyCycle( 0.2 );
+    static auto flywheel_bangbang_request = VelocityTorqueCurrentFOC{ 0_rpm };
+
+    shotmap hub_shotmap{ k_hub_shotmap, k_hub_shotmap_trim };
 
     // STATE
+    bool wants_balls = false;
 
     // SIM
-    frc::sim::DCMotorSim m_motorSimModel{
+    double owl_gear = cfg::shooter::owl_config.Feedback.SensorToMechanismRatio;
+    double hood_gear = cfg::shooter::hood_config.Feedback.SensorToMechanismRatio;
+    double flywheel_gear = cfg::shooter::lower_flywheel_config.Feedback.SensorToMechanismRatio;
+    frc::sim::DCMotorSim owl_sim_model{
         frc::LinearSystemId::DCMotorSystem(
             frc::DCMotor::KrakenX44FOC(1),
             0.055_kg_sq_m,
-            cfg::shooter::owl_config.Feedback.SensorToMechanismRatio
+            owl_gear
         ),
         frc::DCMotor::KrakenX44FOC(1)
+    };
+    frc::sim::DCMotorSim hood_sim_model{
+        frc::LinearSystemId::DCMotorSystem(
+            frc::DCMotor::KrakenX44FOC(1),
+            0.005_kg_sq_m,
+            hood_gear
+        ),
+        frc::DCMotor::KrakenX44FOC(1)
+    };
+    frc::sim::DCMotorSim flywheel_sim_model{
+        frc::LinearSystemId::DCMotorSystem(
+            frc::DCMotor::KrakenX44FOC(2),
+            0.055_kg_sq_m,
+            flywheel_gear
+        ),
+        frc::DCMotor::KrakenX44FOC(2)
     };
 
     void init() {
         configure( owl, cfg::shooter::owl_config );
+        configure( hood, cfg::shooter::hood_config );
+        configure( flywheel_master, cfg::shooter::lower_flywheel_config );
+        configure( flywheel_slave, cfg::shooter::upper_flywheel_config );
 
         if( frc::RobotBase::IsSimulation() ) {
-            auto& talonFXSim = owl.GetSimState();
-            talonFXSim.Orientation = ctre::phoenix6::sim::ChassisReference::CounterClockwise_Positive;
-            talonFXSim.SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
+            auto& owl_talonFXSim = owl.GetSimState();
+            owl_talonFXSim.SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
+
+            auto& hood_talonFXSim = hood.GetSimState();
+            hood_talonFXSim.SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
+
+            auto& wheel_talonFXSim = flywheel_master.GetSimState();
+            wheel_talonFXSim.SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
         }
     }
 
     void read_inputs() {
-        ctre::phoenix6::BaseStatusSignal::RefreshAll( owl_pos );
+        ctre::phoenix6::BaseStatusSignal::RefreshAll( owl_pos, hood_pos );
     }
 
     units::degree_t get_owl_angle() {
         return owl_pos.GetValue();
     }
 
-    void handle_states() {
+    units::degree_t get_hood_angle() {
+        return hood_pos.GetValue();
     }
 
+    void handle_states() {
+        wants_balls = oi::xbox_driver.GetYButton();
+    }
+
+    // robot-relative 3d ball exit velocity
+    bool calculate_shot( vec2 target, shot_type type, vec3 &the_shot ) {
+        bool is_shot_in_shotmap = true;
+        vec2 swerve_pos = swerve::get_vec2();
+        vec2 diff = target - swerve_pos;
+
+        vec2 shotmap_shot;
+        switch( type ) {
+            case shot_type::HUB: {
+                is_shot_in_shotmap = hub_shotmap.get_shot( units::meter_t{ diff.length() }, shotmap_shot );
+            } break;
+        }
+
+        vec2 xy_shot = ( diff.hat() * shotmap_shot.x ).rotated_by( -swerve::get_heading() );
+
+        the_shot = vec3{ xy_shot.x, xy_shot.y, shotmap_shot.y };
+
+        // SOTM
+        vec3 swerve_speeds = swerve::get_chassis_speeds().xy_output;
+        double rpm_drop_scalar = 0.9;
+        the_shot *= rpm_drop_scalar;
+        double sotm_fudge = 1.15;
+        the_shot -= swerve_speeds * sotm_fudge;
+        the_shot /= rpm_drop_scalar;
+
+        return is_shot_in_shotmap;
+    }
+
+    int delay = 0;
+
+    bool wants_ballz();
+
     void set_outputs() {
-        auto swerve_pos = swerve::get_vec2();
-        auto target = vec2{ 4.641, 4.023 };
-        auto diff = target - swerve_pos;
-        auto target_theta = diff.theta() - swerve::get_heading();
+
+        vec2 blue_hub = vec2{ 4.641, 4.023 };
+        vec2 target = blue_hub;
+        vec3 the_shot;
+        bool is_shot_in_shotmap = calculate_shot( target, shot_type::HUB, the_shot );
+
+
+        auto target_theta = the_shot.xy().theta();
 
         while( target_theta < k_owl_min ) {
             target_theta += 360_deg;
@@ -90,25 +177,47 @@ namespace shooter {
             target_theta = option2;
         }
 
-        owl.SetControl( owl_request.WithPosition( target_theta ).WithVelocity( -swerve::get_heading_rate() ) );
+        vec2 perp = ( swerve::get_vec2() - target ).rotated_by( 90_deg );
+        auto ff = swerve::get_field_speeds().xy_output.projected_onto( perp ).length() / perp.length();
+        owl.SetControl( owl_request.WithPosition( target_theta ).WithVelocity( -swerve::get_heading_rate() + units::radians_per_second_t{ ff } ) );
+
+        vec2 shot_2d{ the_shot.xy().length(), the_shot.z };
+        hood.SetControl( hood_request.WithPosition( shot_2d.theta() ) );
+
+        ++delay;
+        if( delay > 8 && wants_ballz() ) {
+            delay = 0;
+            vec2 origin = swerve::get_vec2();
+            vec2 shot_from_top = the_shot.xy().rotated_by( swerve::get_heading() );
+            vec3 shot_field_space = vec3{ shot_from_top.x, shot_from_top.y, the_shot.z };
+            sim_shoot_ball( vec3{ origin.x, origin.y, 0.45 }, shot_field_space * 0.8 + swerve::get_field_speeds().xy_output );
+        }
     }
 
     bool wants_ballz() {
-        return oi::xbox_driver.GetYButton();
+        return wants_balls;
     }
 
-    void sim_periodic() {
-        auto& talonFXSim = owl.GetSimState();
+    static void handle_sim( TalonFX &talon, frc::sim::DCMotorSim &sim_model, double gearing ) {
+        auto& talonFXSim = talon.GetSimState();
 
         talonFXSim.SetSupplyVoltage( frc::RobotController::GetBatteryVoltage() );
 
         auto motorVoltage = talonFXSim.GetMotorVoltage();
 
-        m_motorSimModel.SetInputVoltage(motorVoltage);
-        m_motorSimModel.Update( 10_ms );
+        sim_model.SetInputVoltage(motorVoltage);
+        sim_model.Update( 10_ms );
 
-        talonFXSim.SetRawRotorPosition( cfg::shooter::owl_config.Feedback.SensorToMechanismRatio * m_motorSimModel.GetAngularPosition());
-        talonFXSim.SetRotorVelocity( cfg::shooter::owl_config.Feedback.SensorToMechanismRatio * m_motorSimModel.GetAngularVelocity());
+        talonFXSim.SetRawRotorPosition( gearing * sim_model.GetAngularPosition());
+        talonFXSim.SetRotorVelocity( gearing * sim_model.GetAngularVelocity());
+    }
+
+    void sim_periodic() {
+
+        handle_sim( owl, owl_sim_model, owl_gear );
+        handle_sim( hood, hood_sim_model, hood_gear );
+        handle_sim( flywheel_master, flywheel_sim_model, flywheel_gear );
+
     }
 
 }

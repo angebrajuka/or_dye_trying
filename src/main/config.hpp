@@ -60,8 +60,8 @@ namespace cfg {
                 .WithKP( 200 )
             )
             .WithSlot1( Slot1Configs{}
-                .WithKP( 100 )
-                .WithKD( 150 )
+                .WithKP( 110 )
+                .WithKD( 30 )
             )
             .WithMotionMagic( MotionMagicConfigs{}
                 .WithMotionMagicAcceleration( 8_tr_per_s_sq )
@@ -137,8 +137,8 @@ namespace cfg {
         TalonFXConfiguration owl_config = TalonFXConfiguration{}
             .WithSlot0( Slot0Configs{}
                 .WithKP( 167.0 )
-                .WithKD( 6.7 )
-                .WithKV( 5.867 + 1.67 + 2.67 )
+                .WithKD( 0.067 )
+                .WithKV( 5.867 + 1.67 )
                 .WithKS( 0.39 )
             )
             .WithCurrentLimits( CurrentLimitsConfigs{}
@@ -185,6 +185,26 @@ namespace cfg {
         ;
 
         TalonFXConfiguration hood_config = TalonFXConfiguration{}
+            .WithSlot0( Slot0Configs{}
+                .WithKP( 80.0 )
+                .WithKD( 0.067 )
+            )
+            .WithCurrentLimits( CurrentLimitsConfigs{}
+                .WithSupplyCurrentLimit( 40_A )
+                .WithStatorCurrentLimit( 80_A )
+            )
+            .WithMotorOutput( MotorOutputConfigs{}
+                .WithInverted( InvertedValue::Clockwise_Positive )
+            )
+            .WithFeedback( FeedbackConfigs{}
+                .WithSensorToMechanismRatio( (160.0 / 10.0) * (24.0 / 12.0) )
+            )
+            .WithSoftwareLimitSwitch( SoftwareLimitSwitchConfigs{}
+                .WithForwardSoftLimitEnable( true )
+                .WithReverseSoftLimitEnable( true )
+                .WithForwardSoftLimitThreshold( k_hood_max )
+                .WithReverseSoftLimitThreshold( k_hood_min )
+            )
         ;
     }
 
