@@ -1,5 +1,3 @@
-# cpp bot 2026 wpilib
+# dye rotor or dye trying
 
-c++ project using phoenix swerve library and an example intake subsystem.
-
-<video src="https://github.com/angebrajuka/or_dye_trying/media/zNPKQu0J.mp4" width="320" height="240" controls></video>
+advantagescope 3d sim is hella dope
