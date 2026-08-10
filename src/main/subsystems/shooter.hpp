@@ -1,5 +1,7 @@
 #pragma once
 
+#include <random> // for ball sim
+
 #include "dave/ctre_common.hpp"
 #include "dave/units_common.hpp"
 
@@ -37,6 +39,7 @@ namespace shooter {
     // STATUS SIGNALS
     static auto &owl_pos = owl.GetPosition( false );
     static auto &hood_pos = hood.GetPosition( false );
+    static auto &flywheel_speed = flywheel_master.GetVelocity( false );
 
     // CONTROL REQUESTS
     static auto owl_request = PositionVoltage{ 0_deg }
@@ -48,8 +51,9 @@ namespace shooter {
     static auto flywheel_idle_request = TorqueCurrentFOC{ 5_A }
         .WithMaxAbsDutyCycle( 0.2 );
     static auto flywheel_bangbang_request = VelocityTorqueCurrentFOC{ 0_rpm };
+    static auto flywheel_follow = StrictFollower{ flywheel_master.GetDeviceID() };
 
-    shotmap hub_shotmap{ k_hub_shotmap, k_hub_shotmap_trim };
+    shotmap hub_shotmap{ k_flywheel_radius, k_hub_shotmap, k_hub_shotmap_trim };
 
     // STATE
     bool wants_balls = false;
@@ -77,7 +81,7 @@ namespace shooter {
     frc::sim::DCMotorSim flywheel_sim_model{
         frc::LinearSystemId::DCMotorSystem(
             frc::DCMotor::KrakenX44FOC(2),
-            0.055_kg_sq_m,
+            0.0024_kg_sq_m,
             flywheel_gear
         ),
         frc::DCMotor::KrakenX44FOC(2)
@@ -102,7 +106,7 @@ namespace shooter {
     }
 
     void read_inputs() {
-        ctre::phoenix6::BaseStatusSignal::RefreshAll( owl_pos, hood_pos );
+        ctre::phoenix6::BaseStatusSignal::RefreshAll( owl_pos, hood_pos, flywheel_speed );
     }
 
     units::degree_t get_owl_angle() {
@@ -111,6 +115,10 @@ namespace shooter {
 
     units::degree_t get_hood_angle() {
         return hood_pos.GetValue();
+    }
+
+    units::meters_per_second_t get_flywheel_speed() {
+        return units::radians_per_second_t{ flywheel_speed.GetValue() } * k_flywheel_radius / 1_rad;
     }
 
     void handle_states() {
@@ -138,16 +146,37 @@ namespace shooter {
         vec3 swerve_speeds = swerve::get_chassis_speeds().xy_output;
         double rpm_drop_scalar = 0.9;
         the_shot *= rpm_drop_scalar;
-        double sotm_fudge = 1.15;
+        double sotm_fudge = 1.25;
         the_shot -= swerve_speeds * sotm_fudge;
         the_shot /= rpm_drop_scalar;
 
         return is_shot_in_shotmap;
     }
 
-    int delay = 0;
+    bool wants_ballz() {
+        return wants_balls;
+    }
 
-    bool wants_ballz();
+    units::revolutions_per_minute_t random_rpm_drop() {
+        int min = 50;
+        int max = 150;
+
+        // Formula for inclusive bounds [min, max]
+        int random_num = min + std::rand() % (max - min + 1);
+
+        return units::revolutions_per_minute_t{ random_num };
+    }
+
+    void sim_launch_ball() {
+        vec2 shot2d{ get_flywheel_speed().value(), get_hood_angle() };
+        vec2 shot_from_top = vec2{ shot2d.x, get_owl_angle() + swerve::get_heading() };
+
+        vec3 shot_field_space = vec3{ shot_from_top.x, shot_from_top.y, shot2d.y };
+
+        sim_shoot_ball( vec3{ swerve::get_vec2(), 0.45 }, shot_field_space * 0.8 + swerve::get_field_speeds().xy_output );
+
+        flywheel_sim_model.SetAngularVelocity( flywheel_sim_model.GetAngularVelocity() +  random_rpm_drop() ); // rpm drop is backwards because velocity is negative for some reason
+    }
 
     void set_outputs() {
 
@@ -184,18 +213,16 @@ namespace shooter {
         vec2 shot_2d{ the_shot.xy().length(), the_shot.z };
         hood.SetControl( hood_request.WithPosition( shot_2d.theta() ) );
 
+        flywheel_master.SetControl( flywheel_bangbang_request.WithVelocity( units::meters_per_second_t{ the_shot.length() } * 1_rad / k_flywheel_radius ) );
+        flywheel_slave.SetControl( flywheel_follow );
+
+        static int delay = 0;
         ++delay;
         if( delay > 8 && wants_ballz() ) {
             delay = 0;
-            vec2 origin = swerve::get_vec2();
-            vec2 shot_from_top = the_shot.xy().rotated_by( swerve::get_heading() );
-            vec3 shot_field_space = vec3{ shot_from_top.x, shot_from_top.y, the_shot.z };
-            sim_shoot_ball( vec3{ origin.x, origin.y, 0.45 }, shot_field_space * 0.8 + swerve::get_field_speeds().xy_output );
-        }
-    }
+            sim_launch_ball();
 
-    bool wants_ballz() {
-        return wants_balls;
+        }
     }
 
     static void handle_sim( TalonFX &talon, frc::sim::DCMotorSim &sim_model, double gearing ) {

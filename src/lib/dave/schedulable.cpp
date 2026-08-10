@@ -6,7 +6,7 @@ void schedulable::exit() {}
 
 void schedulable::schedule() {
     if( scheduled ) {
-        return;
+        cancel();
     }
     entered = false;
     scheduled = true;

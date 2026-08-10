@@ -13,6 +13,7 @@ struct vec2 {
     vec2();
     vec2( double x, double y );
     vec2( double length, units::radian_t theta );
+    vec2( double length, units::degree_t theta );
     vec2( double length, frc::Rotation2d theta );
     vec2( frc::Translation2d t );
 
@@ -59,6 +60,7 @@ struct vec3 {
     vec3( double x, double y, double z );
     vec3( frc::Translation3d t );
     vec3( double length, frc::Rotation3d theta );
+    vec3( vec2 xy, double z );
     vec3( vec2 xy );
 
     vec2 xy() const;

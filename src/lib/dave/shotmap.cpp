@@ -2,8 +2,7 @@
 
 #include "dave/vector.hpp"
 
-shotmap::shotmap( std::span<const shotmap_measurement> measurements, units::revolutions_per_minute_t trim ) {
-    const auto flywheel_radius = 2_in;
+shotmap::shotmap( units::meter_t flywheel_radius, std::span<const shotmap_measurement> measurements, units::revolutions_per_minute_t trim ) {
     for( auto &measurement : measurements ) {
         auto rpm = measurement.rpm + trim;
         double rad_per_sec = units::radians_per_second_t{ rpm }.value();

@@ -27,6 +27,9 @@ constexpr units::degree_t k_owl_max = 470_deg;
 constexpr units::degree_t k_hood_min = 55_deg;
 constexpr units::degree_t k_hood_max = 80_deg;
 
+
+constexpr units::meter_t k_flywheel_radius = 2_in;
+
 constexpr shotmap_measurement k_hub_shotmap[] = {
     { 60_in,      76.0067_deg,     1500.0067_rpm },
     { 75_in,      76.0067_deg,     1550.0067_rpm },

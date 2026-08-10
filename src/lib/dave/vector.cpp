@@ -14,6 +14,9 @@ vec2::vec2( double x, double y )
 vec2::vec2( double length, units::radian_t theta )
     : x{ length == 0 ? 0 : length * cos( theta ) }, y{ length == 0 ? 0 : length * sin( theta ) } {}
 
+vec2::vec2( double length, units::degree_t theta )
+    : vec2{ length, units::radian_t{ theta } } {}
+
 vec2::vec2( double length, frc::Rotation2d theta )
     : vec2{ length, theta.Radians() } {}
 
@@ -195,6 +198,7 @@ vec3::vec3() : x{0}, y{0}, z{0} {}
 vec3::vec3( double x, double y, double z ) : x{ x }, y{ y }, z{ z } {}
 vec3::vec3( frc::Translation3d t ) : x{ t.X().value() }, y{ t.Y().value() }, z{ t.Z().value() } {}
 vec3::vec3( double length, frc::Rotation3d theta ) : vec3{ frc::Translation3d{ units::meter_t{ length }, theta } } {}
+vec3::vec3( vec2 xy, double z ) : x{ xy.x }, y{ xy.y }, z{z} {}
 vec3::vec3( vec2 xy ) : x{ xy.x }, y{ xy.y }, z{0} {}
 
 vec2 vec3::xy() const {
