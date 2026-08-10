@@ -2,4 +2,4 @@
 
 c++ project using phoenix swerve library and an example intake subsystem.
 
-<video src="media/zNPKQu0J.mp4" width="320" height="240" controls></video>
+<video src="https://github.com/angebrajuka/or_dye_trying/media/zNPKQu0J.mp4" width="320" height="240" controls></video>
