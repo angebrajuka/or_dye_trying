@@ -181,6 +181,11 @@ namespace swerve {
         return is_at( pid_to_point_target, tolerance);
     }
 
+    bool is_flat( units::degree_t tolerance ) {
+        return units::math::abs( swerve_hardware().get_pitch() ) < tolerance
+                && units::math::abs( swerve_hardware().get_roll() ) < tolerance;
+    }
+
 
     static double get_teleop_turn_input() {
         // return oi::get_axis_driver( frc::XboxController::Axis::kRightX, DEFAULT_DEADBAND, oi::input_shaping_function::CUSTOM );
@@ -193,6 +198,7 @@ namespace swerve {
 
     void read_inputs() {
         swerve_synced_state = swerve_hardware().GetState();
+        swerve_hardware().refresh_pigeon_signals();
     }
 
     void handle_states() {

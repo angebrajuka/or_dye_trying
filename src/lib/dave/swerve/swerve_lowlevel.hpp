@@ -81,6 +81,9 @@ class swerve_lowlevel : public ctre_swerve {
     chassis_relative_output applied_output;
     dave_swerve_control_request control_request;
 
+protected:
+    ctre::phoenix6::StatusSignal<units::angle::degree_t> &pitch, &roll;
+
 public:
     const double frequency_hz, control_dts;
     const units::meters_per_second_t strafe_freespeed;
@@ -92,11 +95,14 @@ public:
 
 public:
     swerve_lowlevel( const swerve_cfg<4> &cfg );
+    void refresh_pigeon_signals();
     void set_control( swerve_request req );
     void set_control_x_lock();
     void set_control_disable();
     void init_sim();
     void update_nt();
+    units::degree_t get_pitch();
+    units::degree_t get_roll();
     frc::Pose2d get_pose() const;
     vec2 get_pose_vec() const;
     chassis_relative_output get_applied_output() const;

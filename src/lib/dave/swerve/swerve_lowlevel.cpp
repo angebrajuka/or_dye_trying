@@ -9,6 +9,7 @@ swerve_lowlevel::swerve_lowlevel( const swerve_cfg<4> &cfg )
     vis{ cfg.hardware_cfg.module_positions },
     antiskew{ cfg.tuning_cfg.antiskew },
     control_request{ dave_swerve_control_request{ *this } },
+    pitch{ GetPigeon2().GetPitch() }, roll{ GetPigeon2().GetRoll() },
     frequency_hz{ cfg.software_cfg.odom_freq().value() },
     control_dts{ 1.0 / frequency_hz },
     strafe_freespeed{ cfg.hardware_cfg.free_speed() },
@@ -23,6 +24,10 @@ swerve_lowlevel::swerve_lowlevel( const swerve_cfg<4> &cfg )
         init_sim();
     }
     frc::SmartDashboard::PutNumber( "antiskew", cfg.tuning_cfg.antiskew );
+}
+
+void swerve_lowlevel::refresh_pigeon_signals() {
+    ctre::phoenix6::BaseStatusSignal::RefreshAll( pitch, roll );
 }
 
 void swerve_lowlevel::set_control( swerve_request req ) {
@@ -170,6 +175,14 @@ void swerve_lowlevel::update_nt() {
     auto drive_state = GetState();
     vis.update( drive_state.ModuleStates, drive_state.Pose.Rotation().Degrees() );
     field2d.SetRobotPose( drive_state.Pose );
+}
+
+units::degree_t swerve_lowlevel::get_pitch() {
+    return pitch.GetValue();
+}
+
+units::degree_t swerve_lowlevel::get_roll() {
+    return roll.GetValue();
 }
 
 frc::Pose2d swerve_lowlevel::get_pose() const {
