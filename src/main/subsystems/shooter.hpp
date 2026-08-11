@@ -2,6 +2,8 @@
 
 #include <random> // for ball sim
 
+#include <frc/smartdashboard/SmartDashboard.h>
+
 #include "dave/ctre_common.hpp"
 #include "dave/units_common.hpp"
 
@@ -32,7 +34,11 @@ namespace shooter {
         STOW, // hood down + flywheel reving for shot
         PASS, // passing
         SCORE, // scoring
+        PRE_SCORE,
     };
+
+    std::string state_names[] = { "IDLE", "STOW", "PASS", "SCORE", "PRE_SCORE" };
+    std::string intention_names[] = { "FORCE_STOW", "FORCE_IDLE", "AUTO", "MANUAL" };
 
     // HARDWARE
     static CANcoder crt_little{ cfg::can_crt_little, cfg::canivore };
@@ -60,11 +66,13 @@ namespace shooter {
     static auto flywheel_follow = StrictFollower{ flywheel_master.GetDeviceID() };
 
     shotmap hub_shotmap{ k_flywheel_radius, k_hub_shotmap, k_hub_shotmap_trim };
+    shotmap pass_shotmap{ k_flywheel_radius, k_pass_shotmap, k_pass_shotmap_trim };
 
     // STATE
     static intention current_intention = intention::AUTO;
     static state current_state = state::IDLE;
     bool wants_balls = false;
+    bool swerve_is_flat = true;
 
     // SIM
     double owl_gear = cfg::shooter::owl_config.Feedback.SensorToMechanismRatio;
@@ -120,7 +128,12 @@ namespace shooter {
     void read_inputs() {
         ctre::phoenix6::BaseStatusSignal::RefreshAll( owl_pos, hood_pos, flywheel_speed );
 
-
+        if( swerve::is_flat( 10_deg ) ) {
+            swerve_is_flat = true;
+        }
+        if( !swerve::is_flat( 15_deg ) ) {
+            swerve_is_flat = false;
+        }
     }
 
     units::degree_t get_owl_angle() {
@@ -129,6 +142,10 @@ namespace shooter {
 
     units::degree_t get_hood_angle() {
         return hood_pos.GetValue();
+    }
+
+    units::revolutions_per_minute_t get_flywheel_rpm() {
+        return flywheel_speed.GetValue();
     }
 
     units::meters_per_second_t get_flywheel_speed() {
@@ -146,19 +163,25 @@ namespace shooter {
             } break;
 
             case intention::AUTO: {
-                // hopefully we can score... if none of the other ICKY conditions hit...
-                current_state = state::SCORE;
-
                 vec2 me = swerve::get_vec2();
-                if( k_trenches.contains_line( me, me + swerve::get_field_speeds().xy_output * 0.3 ) ) {
-                    current_state = state::STOW;
-                    frc::SmartDashboard::PutBoolean( "DUCK", true );
+                vec2 me_in_300_ms = me + swerve::get_field_speeds().xy_output * 0.3;
+
+                bool swerve_in_scoring_zone = !k_neutral_zone.contains( me ) && ( k_hub - me ).length_squared() < 6 * 6;
+                bool should_score = hub_timer::should_score() && swerve_in_scoring_zone;
+                bool should_pass = hub_timer::should_pass() && !swerve_in_scoring_zone;
+                // hopefully we can score... if none of the other ICKY conditions hit...
+
+                if( k_trenches.contains_line( me, me_in_300_ms ) ) {
+                    current_state = should_score ? state::STOW : state::IDLE;
+                } else if( swerve_in_scoring_zone && should_score ) {
+                    current_state = state::SCORE;
+                } else if( !swerve_in_scoring_zone && should_pass ) {
+                    current_state = state::PASS;
+                } else if( swerve_in_scoring_zone && hub_timer::should_prerev_to_score() ) {
+                    current_state = state::PRE_SCORE;
                 } else {
-                    frc::SmartDashboard::PutBoolean( "DUCK", false );
+                    current_state = frc::DriverStation::IsAutonomous() ? state::PRE_SCORE : state::IDLE;
                 }
-                // if( frc::RobotBase::IsAutonomous() && )
-                // big logic needs to happen here, could end up with IDLE or PASS or STOW based on swerve position, hub timer, etc.
-                
             } break;
 
             case intention::MANUAL: {
@@ -168,28 +191,28 @@ namespace shooter {
         }
     }
 
+    static shotmap& select_shotmap() {
+        switch( current_state ) {
+            case state::PASS:
+                return hub_shotmap; // TODO passing shotmap
+            case state::STOW:
+            case state::SCORE:
+            case state::PRE_SCORE:
+            default:
+                return hub_shotmap;
+        }
+    }
+
     // robot-relative 3d ball exit velocity
     vec3 calculate_shot( vec2 target ) {
         vec2 swerve_pos = swerve::get_vec2();
         vec2 diff = target - swerve_pos;
 
-        vec3 shotmap_shot;
-        switch( current_state ) {
-            case state::STOW:
-            case state::SCORE: {
-                shotmap_shot = hub_shotmap.get_shot( units::meter_t{ diff.length() } );
-            } break;
-            case state::PASS: {
-                shotmap_shot = hub_shotmap.get_shot( units::meter_t{ diff.length() } ); // TODO make passing shotmap
-            } break;
-            default: {
-            }break;
-        }
+        vec3 the_shot = select_shotmap()
+            .get_shot( units::meter_t{ diff.length() } )
+            .rotated_around_z( diff.theta() - swerve::get_heading() );
 
-        vec2 xy_shot = ( diff.hat() * shotmap_shot.x ).rotated_by( -swerve::get_heading() );
-        // todo tilt compensation
-
-        vec3 the_shot = vec3{ xy_shot.x, xy_shot.y, shotmap_shot.z };
+        // TODO tilt compensation (very hard to do in sim)
 
         // SOTM - TODO make it different for passing?
         vec3 swerve_speeds = swerve::get_chassis_speeds().xy_output + swerve::get_estimated_acceleration().xy_output * 0.2;
@@ -203,14 +226,9 @@ namespace shooter {
     }
 
     bool wants_ballz() {
-        if( current_state == state::STOW || current_state == state::IDLE ) {
-            // unecessary but easy on the eyes
-            return false;
-        }
-        bool swerve_in_scoring_zone = !k_neutral_zone.contains( swerve::get_vec2() ) && ( k_hub - swerve::get_vec2() ).length_squared() < 6 * 6;
-        bool should_score = current_state == state::SCORE && hub_timer::should_score() && swerve_in_scoring_zone;
-        bool should_pass = ( current_state == state::PASS && hub_timer::should_pass() ) && !swerve_in_scoring_zone;
-        return ( should_score || should_pass ) && swerve::is_flat( 10_deg );
+        return ( current_state == state::SCORE || current_state == state::PASS )
+            && swerve_is_flat
+            && get_flywheel_rpm() > 1000_rpm;
     }
 
     units::revolutions_per_minute_t random_rpm_drop() {
@@ -273,6 +291,9 @@ namespace shooter {
 
     void set_outputs() {
 
+        frc::SmartDashboard::PutString( "shooter_intention", intention_names[(int)current_intention] );
+        frc::SmartDashboard::PutString( "shooter_state", state_names[(int)current_state] );
+
         switch( current_state ) {
             case state::IDLE: {
                 handle_shot_output( k_hub, true, true );
@@ -283,10 +304,18 @@ namespace shooter {
             } break;
 
             case state::PASS: {
-                handle_shot_output( k_hub, true, false );
+                // TODO passing destination
+                vec2 pass_point = k_pass_point_1;
+                vec2 option2 = k_pass_point_2;
+                vec2 me = swerve::get_vec2();
+                if( std::abs( option2.y - me.y ) < std::abs( pass_point.y - me.y ) ) {
+                    pass_point = option2;
+                }
+                handle_shot_output( pass_point, true, false );
             } break;
 
-            case state::SCORE: {
+            case state::SCORE:
+            case state::PRE_SCORE: {
                 handle_shot_output( k_hub, false, false );
             } break;
         }

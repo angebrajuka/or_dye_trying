@@ -54,6 +54,13 @@ constexpr shotmap_measurement k_hub_shotmap[] = {
 };
 constexpr auto k_hub_shotmap_trim = 0_rpm;
 
+constexpr shotmap_measurement k_pass_shotmap[] = {
+    { 60_in,      76.0067_deg,     1500.0067_rpm },
+    { 210_in,     69.0067_deg,     2200.0067_rpm }, // TODO fill
+};
+constexpr auto k_pass_shotmap_trim = 0_rpm;
+
+
 
 const blue_vec2 k_hub{ 4.641, 4.023 };
 const blue_vec2 k_pass_point_1{ 2.54, 6.9 }, k_pass_point_2{ 2.54, 1.136 };

@@ -58,6 +58,10 @@ namespace hub_timer {
         return is_hub_active() || is_hub_active( prefire );
     }
 
+    bool should_prerev_to_score() {
+        return is_hub_active( prefire + 1_s );
+    }
+
     bool should_pass() {
         return !is_hub_active() && !is_hub_active( 6_s + prefire );
     }
