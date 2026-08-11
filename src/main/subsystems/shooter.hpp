@@ -216,7 +216,7 @@ namespace shooter {
         // Formula for inclusive bounds [min, max]
         int random_num = min + std::rand() % (max - min + 1);
 
-        return units::revolutions_per_minute_t{ random_num };
+        return units::revolutions_per_minute_t{ (double)random_num };
     }
 
     void sim_launch_ball() {
@@ -254,7 +254,7 @@ namespace shooter {
         }
 
         vec2 perp = ( swerve::get_vec2() - target ).rotated_by( 90_deg );
-        auto ff = 0;//swerve::get_field_speeds().xy_output.projected_onto( perp ).length() / perp.length();
+        auto ff = 0.0;//swerve::get_field_speeds().xy_output.projected_onto( perp ).length() / perp.length();
         owl.SetControl( owl_request.WithPosition( target_theta ).WithVelocity( -swerve::get_heading_rate() + units::radians_per_second_t{ ff } ) );
 
         vec2 shot_2d{ the_shot.xy().length(), the_shot.z };

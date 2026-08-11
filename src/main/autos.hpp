@@ -9,7 +9,7 @@
 
 struct : public timed_fsm_auton {
     std::optional<red_pose2d> preferred_starting_pose() override {
-        return blue_pose2d{ vec2{ 4.304, 7.5 }, -90_deg };
+        return red_pose2d{ vec2{ 12.237, 0.536 }, 90_deg };
     }
 
     std::string dashboard_name() override {
