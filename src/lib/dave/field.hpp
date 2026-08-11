@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <vector>
 #include <units/angle.h>
 
 #include "dave/vector.hpp"
@@ -84,4 +85,20 @@ struct blue_pose2d {
     blue_pose2d( pose2d blue_coords );
     operator pose2d() const;
     operator red_pose2d() const;
+};
+
+
+struct rectangle_zone {
+    vec2 start, end;
+
+    bool contains( vec2 position ) const;
+    bool contains_line( vec2 line_start, vec2 line_end ) const;
+};
+
+
+struct zone {
+    std::vector<rectangle_zone> zones;
+
+    bool contains( vec2 position ) const;
+    bool contains_line( vec2 start, vec2 end ) const;
 };

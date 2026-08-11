@@ -22,10 +22,6 @@ shotmap::shotmap( units::meter_t flywheel_radius, std::span<const shotmap_measur
     }
 }
 
-bool shotmap::get_shot( units::meter_t distance, vec2 &output ) {
-
-    output.x = vx_map[distance.value()];
-    output.y = vz_map[distance.value()];
-
-    return distance >= min_distance && distance <= max_distance;
+vec3 shotmap::get_shot( units::meter_t distance ) {
+    return vec3{ vx_map[distance.value()], 0, vz_map[distance.value()] };
 }

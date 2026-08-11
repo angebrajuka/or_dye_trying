@@ -16,7 +16,7 @@ struct shotmap_measurement {
 class shotmap {
 public:
     shotmap( units::meter_t flywheel_radius, std::span<const shotmap_measurement> measurements, const units::revolutions_per_minute_t trim );
-    bool get_shot( units::meter_t distance, vec2 &output );
+    vec3 get_shot( units::meter_t distance );
 
 private:
     wpi::interpolating_map<double, double> vx_map, vz_map;

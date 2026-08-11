@@ -6,6 +6,7 @@
 #include <dave/pid.hpp>
 #include <dave/math.hpp>
 #include <dave/preferences.hpp>
+#include <dave/torque_math.hpp>
 
 #include "config.hpp"
 #include "constants.hpp"
@@ -146,15 +147,20 @@ namespace swerve {
     }
 
     chassis_relative_output get_applied_output() {
-        return swerve_hardware().get_applied_output( swerve_synced_state );
+        return swerve_hardware().get_applied_output();
     }
 
     chassis_relative_output get_applied_torque() {
-        return chassis_relative_output{};
+        auto output = get_applied_output();
+        auto speed = get_chassis_speeds();
+        double x_torque = ::get_applied_torque( output.xy_output.x, speed.xy_output.x, swerve_hardware().strafe_freespeed.value() );
+        double y_torque = ::get_applied_torque( output.xy_output.y, speed.xy_output.y, swerve_hardware().strafe_freespeed.value() );
+        double omega_torque = ::get_applied_torque( output.omega_output, speed.omega_output, swerve_hardware().omega_freespeed.value() );
+        return chassis_relative_output{ vec2{ x_torque, y_torque }, omega_torque };
     }
 
     chassis_relative_output get_estimated_acceleration() {
-        return chassis_relative_output{};
+        return get_applied_torque().times( swerve_hardware().peak_linear_accel.value(), swerve_hardware().peak_angular_accel.value() );
     }
 
 

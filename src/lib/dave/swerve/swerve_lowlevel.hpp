@@ -38,11 +38,11 @@ class dave_swerve_control_request : public ctre::phoenix6::swerve::requests::Swe
     using VoltageOut = ctre::phoenix6::controls::VoltageOut;
 
 public:
-    dave_swerve_control_request( const swerve_lowlevel &swervedrive );
+    dave_swerve_control_request( swerve_lowlevel &swervedrive );
     ctre::phoenix::StatusCode Apply( ControlParameters const &parameters, std::span<std::unique_ptr<SwerveModuleImpl> const> modules_to_apply ) override;
 
 private:
-    const swerve_lowlevel &swervedrive;
+    swerve_lowlevel &swervedrive;
     swerve_request req;
 
     PositionVoltage steer_request = PositionVoltage{ 0_deg }
@@ -78,6 +78,7 @@ class swerve_lowlevel : public ctre_swerve {
     std::unique_ptr<frc::Notifier> m_simNotifier;
     units::second_t m_lastSimTime;
 
+    chassis_relative_output applied_output;
     dave_swerve_control_request control_request;
 
 public:
@@ -98,10 +99,7 @@ public:
     void update_nt();
     frc::Pose2d get_pose() const;
     vec2 get_pose_vec() const;
-    chassis_relative_output get_applied_output( swerve_lowlevel::SwerveDriveState state ) const;
     chassis_relative_output get_applied_output() const;
-    field_relative_output get_field_relative_applied_output( swerve_lowlevel::SwerveDriveState state ) const;
-    field_relative_output get_field_relative_applied_output() const;
     chassis_relative_output get_chassis_speeds() const;
     field_relative_output get_field_speeds() const;
 

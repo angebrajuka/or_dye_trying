@@ -21,6 +21,8 @@
 #include "subsystems/vision.hpp"
 #include "subsystems/leds.hpp"
 
+#include "hub_timer.hpp"
+
 #include "sim.hpp"
 
 #include <iostream>
@@ -53,7 +55,7 @@ void robot_init() {
 
 
 void tele_init() {
-
+    hub_timer::tele_init();
 }
 
 void teleop_periodic() {
@@ -101,6 +103,8 @@ void tele_exit() {
 
 
 void auton_init() {
+    hub_timer::auton_init();
+
     auto auton = selector.get_selected();
     if( frc::RobotBase::IsSimulation() && auton.preferred_starting_pose.has_value() ) {
         swerve::reset_odometry( selector.get_selected().preferred_starting_pose.value() );
@@ -154,6 +158,7 @@ void test_exit() {
 }
 
 void robot_periodic() {
+    hub_timer::periodic();
     juice::update( PDH );
     vision::read_inputs();
     swerve::read_inputs();

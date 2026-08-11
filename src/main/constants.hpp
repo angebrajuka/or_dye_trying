@@ -1,7 +1,11 @@
 #pragma once
 
+#include <vector>
+
 #include <units/angle.h>
 #include <units/time.h>
+
+#include "dave/field.hpp"
 
 #include "dave/shotmap.hpp"
 
@@ -50,3 +54,16 @@ constexpr shotmap_measurement k_hub_shotmap[] = {
 };
 constexpr auto k_hub_shotmap_trim = 0_rpm;
 
+
+const blue_vec2 k_hub{ 4.641, 4.023 };
+const blue_vec2 k_pass_point_1{ 2.54, 6.9 }, k_pass_point_2{ 2.54, 1.136 };
+
+const rectangle_zone k_red_depot_trench{ vec2{11.6, 0.0}, vec2{12.27, 1.25} }, k_red_outpost_trench{ vec2{11.6, 6.786}, vec2{12.27, 8.036} };
+const rectangle_zone k_blue_depot_trench{ vec2{4.271, 6.786}, vec2{4.941, 8.036} }, k_blue_outpost_trench{ vec2{4.271, 0.0}, vec2{4.941, 1.25} };
+const rectangle_zone k_red_tower{ vec2{15.5, 3.87}, vec2{16.541, 4.74} }, k_blue_tower{ vec2{0.0, 3.27}, vec2{1.0, 4.20} };
+
+const zone k_trenches{ std::vector{ k_red_depot_trench, k_red_outpost_trench, k_blue_depot_trench, k_blue_outpost_trench } };
+
+const zone k_towers{ std::vector{ k_red_tower, k_blue_tower } };
+
+const rectangle_zone k_neutral_zone{ vec2{4.74, 0.0}, vec2{11.801, 8.036} };

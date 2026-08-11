@@ -3,6 +3,7 @@
 #include <vector>
 
 #include <frc/geometry/Pose3d.h>
+#include <frc/smartdashboard/SmartDashboard.h>
 
 #include "dave/vector.hpp"
 
@@ -10,16 +11,28 @@ std::vector<frc::Pose3d> simulated_balls_positions;
 std::vector<vec3> ball_vels;
 
 void sim_shoot_ball( vec3 origin, vec3 velocity ) {
+    static int balls_shot = 0;
+    ++balls_shot;
+    frc::SmartDashboard::PutNumber( "ballz shot", balls_shot );
     simulated_balls_positions.push_back( frc::Pose3d{ origin.t(), frc::Rotation3d{} } );
     ball_vels.push_back( velocity );
 }
 
 void simulate_balls() {
+    static int scored = 0;
+
     for( int i=0; i < simulated_balls_positions.size(); ++i ) {
         vec3 pos = simulated_balls_positions[i].Translation();
         ball_vels[i] += vec3{ 0, 0, -9.8 * 0.01 };
         pos += ball_vels[i] * 0.01;
         simulated_balls_positions[i] = frc::Pose3d{ pos.t(), frc::Rotation3d{} };
+
+        if( (pos.xy() - (vec2)k_hub).length_squared() < 0.5588*0.5588 && ball_vels[i].z < -1 && pos.z > 1.4351 && pos.z < 1.8288 ) {
+            ++scored;
+            frc::SmartDashboard::PutNumber( "ballz in HUB", scored );
+            pos.z = -1;
+        }
+
         if( pos.z < 0 ) {
             simulated_balls_positions[i] = simulated_balls_positions[simulated_balls_positions.size()-1];
             ball_vels[i] = ball_vels[ball_vels.size()-1];

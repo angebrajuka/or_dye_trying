@@ -32,6 +32,7 @@ void swerve_lowlevel::set_control( swerve_request req ) {
 
 void swerve_lowlevel::set_control_x_lock() {
     static ctre::phoenix6::swerve::requests::SwerveDriveBrake x_lock;
+    applied_output = chassis_relative_output{};
     SetControl( x_lock );
 }
 
@@ -47,10 +48,11 @@ void swerve_lowlevel::set_control_disable() {
             return ctre::phoenix::StatusCode::OK;
         }
     } disable_req;
+    applied_output = chassis_relative_output{};
     SetControl( disable_req );
 }
 
-dave_swerve_control_request::dave_swerve_control_request( const swerve_lowlevel &swervedrive )
+dave_swerve_control_request::dave_swerve_control_request( swerve_lowlevel &swervedrive )
   : swervedrive{ swervedrive } {}
 
 
@@ -97,6 +99,7 @@ ctre::phoenix::StatusCode dave_swerve_control_request::Apply( ControlParameters 
         for( auto &module : modules_to_apply ) {
             module->Apply( NeutralOut{}, NeutralOut{} );
         }
+        swervedrive.applied_output = chassis_relative_output{};
         return ctre::phoenix::StatusCode::OK;
     }
 
@@ -106,9 +109,12 @@ ctre::phoenix::StatusCode dave_swerve_control_request::Apply( ControlParameters 
     chassis_relative.xy_output.x += px * chassis_relative.omega_output * frc::SmartDashboard::GetNumber( "antiskew", swervedrive.antiskew );
     chassis_relative.xy_output.y += py * chassis_relative.omega_output * frc::SmartDashboard::GetNumber( "antiskew", swervedrive.antiskew );
 
+    auto discretized = frc::ChassisSpeeds::Discretize( chassis_relative.times( swervedrive.strafe_freespeed, swervedrive.omega_freespeed ), parameters.updatePeriod );
+
+    swervedrive.applied_output = chassis_relative_output{ vec2{ discretized.vx.value(), discretized.vy.value() } / swervedrive.strafe_freespeed.value(), discretized.omega / swervedrive.omega_freespeed };
+
     // convert to units for kinematics
-    auto wheel_speeds = parameters.kinematics->ToSwerveModuleStates(
-        frc::ChassisSpeeds::Discretize( chassis_relative.times( swervedrive.strafe_freespeed, swervedrive.omega_freespeed ), parameters.updatePeriod ) );
+    auto wheel_speeds = parameters.kinematics->ToSwerveModuleStates( discretized );
 
     int i = 0;
     for( auto &module : modules_to_apply ) {
@@ -178,22 +184,8 @@ vec2 swerve_lowlevel::get_pose_vec() const {
     return get_pose_vec( GetState() );
 }
 
-chassis_relative_output swerve_lowlevel::get_applied_output( SwerveDriveState state ) const {
-    auto target = GetKinematics().ToChassisSpeeds( state.ModuleTargets );
-    return chassis_relative_output{ vec2{ target.vx / strafe_freespeed, target.vy / strafe_freespeed }, target.omega / omega_freespeed };
-}
-
 chassis_relative_output swerve_lowlevel::get_applied_output() const {
-    return get_applied_output( GetState() );
-}
-
-field_relative_output swerve_lowlevel::get_field_relative_applied_output( SwerveDriveState state ) const {
-    auto chassis_out = get_applied_output( state );
-    return chassis_out.to_field_relative( state.Pose.Rotation().Radians() );
-}
-
-field_relative_output swerve_lowlevel::get_field_relative_applied_output() const {
-    return get_field_relative_applied_output( GetState() );
+    return applied_output;
 }
 
 chassis_relative_output swerve_lowlevel::get_chassis_speeds( swerve_lowlevel::SwerveDriveState state ) {

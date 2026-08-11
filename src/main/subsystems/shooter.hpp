@@ -16,16 +16,22 @@
 
 #include "dave/oi.hpp"
 
+#include "hub_timer.hpp"
+
 namespace shooter {
 
-
-    enum class state {
-
+    enum class intention {
+        FORCE_STOW, // for passing under trench
+        FORCE_IDLE,
+        AUTO,
+        MANUAL,
     };
 
-    enum class shot_type {
-        HUB,
-        PASS,
+    enum class state {
+        IDLE, // hood down + flywheel slow
+        STOW, // hood down + flywheel reving for shot
+        PASS, // passing
+        SCORE, // scoring
     };
 
     // HARDWARE
@@ -49,13 +55,15 @@ namespace shooter {
         .WithSlot( 0 )
         .WithEnableFOC( true );
     static auto flywheel_idle_request = TorqueCurrentFOC{ 5_A }
-        .WithMaxAbsDutyCycle( 0.2 );
+        .WithMaxAbsDutyCycle( 0.4 );
     static auto flywheel_bangbang_request = VelocityTorqueCurrentFOC{ 0_rpm };
     static auto flywheel_follow = StrictFollower{ flywheel_master.GetDeviceID() };
 
     shotmap hub_shotmap{ k_flywheel_radius, k_hub_shotmap, k_hub_shotmap_trim };
 
     // STATE
+    static intention current_intention = intention::AUTO;
+    static state current_state = state::IDLE;
     bool wants_balls = false;
 
     // SIM
@@ -65,7 +73,7 @@ namespace shooter {
     frc::sim::DCMotorSim owl_sim_model{
         frc::LinearSystemId::DCMotorSystem(
             frc::DCMotor::KrakenX44FOC(1),
-            0.055_kg_sq_m,
+            0.0403_kg_sq_m,
             owl_gear
         ),
         frc::DCMotor::KrakenX44FOC(1)
@@ -105,8 +113,14 @@ namespace shooter {
         }
     }
 
+    void set_intention( intention intent ) {
+        current_intention = intent;
+    }
+
     void read_inputs() {
         ctre::phoenix6::BaseStatusSignal::RefreshAll( owl_pos, hood_pos, flywheel_speed );
+
+
     }
 
     units::degree_t get_owl_angle() {
@@ -122,39 +136,77 @@ namespace shooter {
     }
 
     void handle_states() {
-        // wants_balls = oi::xbox_driver.GetYButton();
+        switch( current_intention ) {
+            case intention::FORCE_STOW: {
+                current_state = state::STOW;
+            } break;
+
+            case intention::FORCE_IDLE: {
+                current_state = state::IDLE;
+            } break;
+
+            case intention::AUTO: {
+                // hopefully we can score... if none of the other ICKY conditions hit...
+                current_state = state::SCORE;
+
+                vec2 me = swerve::get_vec2();
+                if( k_trenches.contains_line( me, me + swerve::get_field_speeds().xy_output * 0.3 ) ) {
+                    current_state = state::STOW;
+                    frc::SmartDashboard::PutBoolean( "DUCK", true );
+                } else {
+                    frc::SmartDashboard::PutBoolean( "DUCK", false );
+                }
+                // if( frc::RobotBase::IsAutonomous() && )
+                // big logic needs to happen here, could end up with IDLE or PASS or STOW based on swerve position, hub timer, etc.
+                
+            } break;
+
+            case intention::MANUAL: {
+                // TODO
+                current_state = state::STOW;
+            } break;
+        }
     }
 
     // robot-relative 3d ball exit velocity
-    bool calculate_shot( vec2 target, shot_type type, vec3 &the_shot ) {
-        bool is_shot_in_shotmap = true;
+    vec3 calculate_shot( vec2 target ) {
         vec2 swerve_pos = swerve::get_vec2();
         vec2 diff = target - swerve_pos;
 
-        vec2 shotmap_shot;
-        switch( type ) {
-            case shot_type::HUB: {
-                is_shot_in_shotmap = hub_shotmap.get_shot( units::meter_t{ diff.length() }, shotmap_shot );
+        vec3 shotmap_shot;
+        switch( current_state ) {
+            case state::STOW:
+            case state::SCORE: {
+                shotmap_shot = hub_shotmap.get_shot( units::meter_t{ diff.length() } );
             } break;
+            case state::PASS: {
+                shotmap_shot = hub_shotmap.get_shot( units::meter_t{ diff.length() } ); // TODO make passing shotmap
+            } break;
+            default: {
+            }break;
         }
 
         vec2 xy_shot = ( diff.hat() * shotmap_shot.x ).rotated_by( -swerve::get_heading() );
 
-        the_shot = vec3{ xy_shot.x, xy_shot.y, shotmap_shot.y };
+        vec3 the_shot = vec3{ xy_shot.x, xy_shot.y, shotmap_shot.z };
 
-        // SOTM
-        vec3 swerve_speeds = swerve::get_chassis_speeds().xy_output;
+        // SOTM - TODO make it different for passing?
+        vec3 swerve_speeds = swerve::get_chassis_speeds().xy_output + swerve::get_estimated_acceleration().xy_output * 0.2;
         double rpm_drop_scalar = 0.9;
         the_shot *= rpm_drop_scalar;
         double sotm_fudge = 1.25;
         the_shot -= swerve_speeds * sotm_fudge;
         the_shot /= rpm_drop_scalar;
 
-        return is_shot_in_shotmap;
+        return the_shot;
     }
 
     bool wants_ballz() {
-        return wants_balls;
+        if( current_state == state::STOW || current_state == state::IDLE ) {
+            // unecessary but easy on the eyes
+            return false;
+        }
+        return ( current_state == state::SCORE && hub_timer::should_score() ) || ( current_state == state::PASS && hub_timer::should_pass() );
     }
 
     units::revolutions_per_minute_t random_rpm_drop() {
@@ -178,13 +230,8 @@ namespace shooter {
         flywheel_sim_model.SetAngularVelocity( flywheel_sim_model.GetAngularVelocity() +  random_rpm_drop() ); // rpm drop is backwards because velocity is negative for some reason
     }
 
-    void set_outputs() {
-
-        vec2 blue_hub = vec2{ 4.641, 4.023 };
-        vec2 target = blue_hub;
-        vec3 the_shot;
-        bool is_shot_in_shotmap = calculate_shot( target, shot_type::HUB, the_shot );
-
+    void handle_shot_output( vec2 target, bool stow_hood_override, bool idle_flywheel_override ) {
+        vec3 the_shot = calculate_shot( target );
 
         auto target_theta = the_shot.xy().theta();
 
@@ -207,21 +254,46 @@ namespace shooter {
         }
 
         vec2 perp = ( swerve::get_vec2() - target ).rotated_by( 90_deg );
-        auto ff = swerve::get_field_speeds().xy_output.projected_onto( perp ).length() / perp.length();
+        auto ff = 0;//swerve::get_field_speeds().xy_output.projected_onto( perp ).length() / perp.length();
         owl.SetControl( owl_request.WithPosition( target_theta ).WithVelocity( -swerve::get_heading_rate() + units::radians_per_second_t{ ff } ) );
 
         vec2 shot_2d{ the_shot.xy().length(), the_shot.z };
-        hood.SetControl( hood_request.WithPosition( shot_2d.theta() ) );
+        hood.SetControl( hood_request.WithPosition( stow_hood_override ? units::radian_t{k_hood_max} : shot_2d.theta() ) );
 
-        flywheel_master.SetControl( flywheel_bangbang_request.WithVelocity( units::meters_per_second_t{ the_shot.length() } * 1_rad / k_flywheel_radius ) );
+        if( idle_flywheel_override ) {
+            flywheel_master.SetControl( flywheel_idle_request );
+        } else {
+            flywheel_master.SetControl( flywheel_bangbang_request.WithVelocity( units::meters_per_second_t{ the_shot.length() } * 1_rad / k_flywheel_radius ) );
+        }
+    }
+
+    void set_outputs() {
+
+        switch( current_state ) {
+            case state::IDLE: {
+                handle_shot_output( k_hub, true, true );
+            } break;
+
+            case state::STOW: {
+                handle_shot_output( k_hub, true, false );
+            } break;
+
+            case state::PASS: {
+                handle_shot_output( k_hub, true, false );
+            } break;
+
+            case state::SCORE: {
+                handle_shot_output( k_hub, false, false );
+            } break;
+        }
+
         flywheel_slave.SetControl( flywheel_follow );
 
-        static int delay = 0;
-        ++delay;
-        if( delay > 8 && wants_ballz() ) {
-            delay = 0;
+        static int delay = 10;
+        --delay;
+        if( delay <= 0 && wants_ballz() ) {
+            delay = std::rand() % 5 + 5;
             sim_launch_ball();
-
         }
     }
 

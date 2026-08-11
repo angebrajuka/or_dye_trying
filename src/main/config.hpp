@@ -136,8 +136,8 @@ namespace cfg {
 
         TalonFXConfiguration owl_config = TalonFXConfiguration{}
             .WithSlot0( Slot0Configs{}
-                .WithKP( 167.0 )
-                .WithKD( 0.067 )
+                .WithKP( 567.0 )
+                .WithKD( 0.0 )
                 .WithKV( 5.867 + 1.67 )
                 .WithKS( 0.39 )
             )

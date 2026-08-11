@@ -133,3 +133,57 @@ blue_pose2d::operator pose2d() const {
 blue_pose2d::operator red_pose2d() const {
     return red_pose2d{ field::flip( blue_coords ) };
 }
+
+bool rectangle_zone::contains( vec2 position ) const {
+    return position.x >= start.x && position.x <= end.x && position.y >= start.y && position.y <= end.y;
+}
+
+bool liangBarsky(double p, double q, double& t0, double& t1) {
+    if (p == 0) {
+        if (q < 0) return false; // Parallel and completely outside
+    } else {
+        double t = q / p;
+        if (p < 0) {
+            if (t > t1) return false;
+            if (t > t0) t0 = t; // Update entry scale
+        } else {
+            if (t < t0) return false;
+            if (t < t1) t1 = t; // Update exit scale
+        }
+    }
+    return true;
+}
+
+bool rectangle_zone::contains_line( vec2 line_start, vec2 line_end ) const {
+    double t0 = 0.0;
+    double t1 = 1.0;
+    double dx = line_end.x - line_start.x;
+    double dy = line_end.y - line_start.y;
+
+    // 3. Clip the line segment against all 4 bounding edges
+    if (!liangBarsky(-dx, line_start.x - start.x, t0, t1)) return false;
+    if (!liangBarsky( dx, end.x - line_start.x, t0, t1)) return false;
+    if (!liangBarsky(-dy, line_start.y - start.y, t0, t1)) return false;
+    if (!liangBarsky( dy, end.y - line_start.y, t0, t1)) return false;
+
+    // If a valid structural overlap window remains, they intersect
+    return t0 <= t1;
+}
+
+bool zone::contains( vec2 position ) const {
+    for( auto &rect : zones ) {
+        if( rect.contains(position) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool zone::contains_line( vec2 start, vec2 end ) const {
+    for( auto &rect : zones ) {
+        if( rect.contains_line( start, end ) ) {
+            return true;
+        }
+    }
+    return false;
+}
