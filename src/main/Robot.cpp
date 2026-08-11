@@ -108,6 +108,7 @@ void auton_init() {
     auto auton = selector.get_selected();
     if( frc::RobotBase::IsSimulation() && auton.preferred_starting_pose.has_value() ) {
         swerve::reset_odometry( auton.preferred_starting_pose.value() );
+        intake::hardstop_zero();
     }
     auto_routine = auton.to_schedule;
     if( auto_routine ) {

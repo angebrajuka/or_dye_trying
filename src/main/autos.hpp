@@ -4,6 +4,7 @@
 #include "dave/timed_fsm_auton.hpp"
 #include "subsystems/swerve.hpp"
 #include "subsystems/shooter.hpp"
+#include "subsystems/intake.hpp"
 #include "dave/auto_selector.hpp"
 #include "dave/field.hpp"
 
@@ -32,6 +33,11 @@ struct : public timed_fsm_auton {
                 swerve::pid_to_point( blue_vec2{6.167, 7.5}, swerve::pid_to_point_params{}, swerve::strafe_constraints{} );
                 swerve::snap_heading( blue_heading{ -90_deg } );
                 shooter::set_intention( shooter::intention::FORCE_STOW );
+                if( has_state_passed( 250_ms ) ) {
+                    intake::set_intention( intake::intention::SUCC );
+                } else {
+                    intake::set_intention( intake::intention::FORCE_STOW );
+                }
                 if( swerve::is_at_point( 12_in ) ) {
                     shooter::set_intention( shooter::intention::AUTO );
                     increment_state();
@@ -62,6 +68,7 @@ struct : public timed_fsm_auton {
                 swerve::pid_to_point( blue_vec2{5.83, 5.54}, swerve::pid_to_point_params{ .feedforward=0.25 }, swerve::strafe_constraints{ .max_speed=intake_sweep_speed } );
                 swerve::snap_heading( blue_heading{ 180_deg } );
                 if( swerve::is_at_point( 12_in ) ) {
+                    intake::set_intention( intake::intention::IDLE );
                     increment_state();
                 }
             } break;
@@ -81,6 +88,7 @@ struct : public timed_fsm_auton {
                 swerve::snap_heading( blue_heading{ !has_state_passed( 1_s ) ? 90_deg : 0_deg }, swerve::heading_snap_params{}, swerve::turn_constraints{ .max_speed=67_deg_per_s } );
                 shooter::wants_balls = true;
                 if( swerve::is_at_point( 6_in ) ) {
+                    intake::set_intention( intake::intention::SUCC );
                     increment_state();
                 }
             } break;
@@ -134,6 +142,7 @@ struct : public timed_fsm_auton {
                 swerve::pid_to_point( blue_vec2{5.83, 5.54}, swerve::pid_to_point_params{ .feedforward=0.25 }, swerve::strafe_constraints{ .max_speed=intake_sweep_speed } );
                 swerve::snap_heading( blue_heading{ 180_deg } );
                 if( swerve::is_at_point( 12_in ) ) {
+                    intake::set_intention( intake::intention::IDLE );
                     increment_state();
                 }
             } break;
@@ -154,6 +163,7 @@ struct : public timed_fsm_auton {
                 shooter::wants_balls = true;
                 shooter::set_intention( shooter::intention::AUTO );
                 if( swerve::is_at_point( 6_in ) ) {
+                    intake::set_intention( intake::intention::SUCC );
                     increment_state();
                 }
             } break;

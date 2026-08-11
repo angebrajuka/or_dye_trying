@@ -67,3 +67,5 @@ const zone k_trenches{ std::vector{ k_red_depot_trench, k_red_outpost_trench, k_
 const zone k_towers{ std::vector{ k_red_tower, k_blue_tower } };
 
 const rectangle_zone k_neutral_zone{ vec2{4.74, 0.0}, vec2{11.801, 8.036} };
+
+

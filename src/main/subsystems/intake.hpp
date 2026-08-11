@@ -14,6 +14,7 @@
 namespace intake {
 
     enum class intention {
+        FORCE_STOW,
         IDLE,
         SUCC,
         VOMIT,
@@ -21,6 +22,7 @@ namespace intake {
 
     enum class state {
         ZEROING,
+        STOW,
         DEPLOY_IDLE,
         SUCC,
         VOMIT,
@@ -61,7 +63,7 @@ namespace intake {
 
     // STATE
     static bool enabled = true;
-    static intention intent = intention::IDLE;
+    static intention current_intent = intention::IDLE;
     static state current_state = state::ZEROING;
     static state prev_state = state::DEPLOY_IDLE;
     static frc::Timer state_timer{};
@@ -105,15 +107,22 @@ namespace intake {
         if( current_state != prev_state ) {
             state_timer.Restart();
         }
+        prev_state = current_state;
+
+        frc::SmartDashboard::PutNumber( "intake_intent", (int)current_intent );
 
         if( current_state != ZEROING ) {
-            if( intent == intention::SUCC ) {
+            if( current_intent == intention::FORCE_STOW ) {
+                current_state = STOW;
+            } else if( current_intent == intention::SUCC ) {
                 current_state = SUCC;
-            } else if( intent == intention::VOMIT ) {
+            } else if( current_intent == intention::VOMIT ) {
                 current_state = VOMIT;
-            } else if( shooter::wants_ballz() && current_state != PERIODIC_SPRING_DOWN ) {
-                current_state = SPRING;
-            } else if( intent == intention::IDLE ) {
+            } else if( shooter::wants_ballz() ) {
+                if( current_state != PERIODIC_SPRING_DOWN ) {
+                    current_state = SPRING;
+                }
+            } else if( current_intent == intention::IDLE ) {
                 current_state = DEPLOY_IDLE;
             }
         }
@@ -128,7 +137,7 @@ namespace intake {
             } break;
 
             case SPRING: {
-                if( state_timer.Get() > 1.5_s && frc::DriverStation::IsAutonomous() ) {
+                if( state_timer.Get() > 1.1_s && frc::DriverStation::IsAutonomous() ) {
                     current_state = PERIODIC_SPRING_DOWN;
                 }
             } break;
@@ -144,12 +153,10 @@ namespace intake {
         }
 
         frc::SmartDashboard::PutNumber("intake_state", (int)current_state);
-
-        prev_state = current_state;
     }
 
     static void set_pivot_angle( units::degree_t angle ) {
-        pivot.SetControl( arm_position_request.WithPosition( angle ).WithVelocity( 200_deg_per_s ) );
+        pivot.SetControl( arm_position_request.WithPosition( angle ).WithVelocity( 300_deg_per_s ) );
     }
 
     static void set_roller_speed( double speed ) {
@@ -167,30 +174,41 @@ namespace intake {
         }
 
         switch( current_state ) {
-            case ZEROING:
+
+            case ZEROING: {
                 pivot.SetControl( zero_request );
                 set_roller_speed( k_intake_roller_push_hopper_speed );
-                break;
-            case DEPLOY_IDLE:
+            } break;
+
+            case STOW: {
+                set_pivot_angle( k_intake_hardstop );
+                roller_left.StopMotor();
+            } break;
+
+            case DEPLOY_IDLE: {
                 set_pivot_angle( k_intake_deployed );
                 roller_left.StopMotor();
-                break;
-            case SUCC:
+            } break;
+
+            case SUCC: {
                 set_pivot_angle( k_intake_deployed );
                 set_roller_speed( k_intake_succ_speed );
-                break;
-            case VOMIT:
+            } break;
+
+            case VOMIT: {
                 set_pivot_angle( k_intake_deployed );
                 set_roller_speed( k_intake_vomit_speed );
-                break;
-            case SPRING:
+            } break;
+
+            case SPRING: {
                 pivot.SetControl( arm_spring_req );
                 roller_left.SetControl( roller_jostle_req );
-                break;
-            case PERIODIC_SPRING_DOWN:
+            } break;
+
+            case PERIODIC_SPRING_DOWN: {
                 set_pivot_angle( k_intake_deployed );
                 set_roller_speed( k_intake_roller_push_hopper_speed );
-                break;
+            } break;
         }
         roller_right.SetControl( roller_follow );
     }
@@ -203,10 +221,10 @@ namespace intake {
         enabled = true;
     }
 
-    void intend( intention intent ) {
+    void set_intention( intention intent ) {
         using enum intention;
 
-        intent = intent;
+        current_intent = intent;
         switch( intent ) {
             default:
                 break;

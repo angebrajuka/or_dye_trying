@@ -187,6 +187,7 @@ namespace shooter {
         }
 
         vec2 xy_shot = ( diff.hat() * shotmap_shot.x ).rotated_by( -swerve::get_heading() );
+        // todo tilt compensation
 
         vec3 the_shot = vec3{ xy_shot.x, xy_shot.y, shotmap_shot.z };
 
@@ -206,7 +207,10 @@ namespace shooter {
             // unecessary but easy on the eyes
             return false;
         }
-        return ( current_state == state::SCORE && hub_timer::should_score() ) || ( current_state == state::PASS && hub_timer::should_pass() );
+        bool swerve_in_scoring_zone = !k_neutral_zone.contains( swerve::get_vec2() ) && ( k_hub - swerve::get_vec2() ).length_squared() < 6 * 6;
+        bool should_score = current_state == state::SCORE && hub_timer::should_score() && swerve_in_scoring_zone;
+        bool should_pass = ( current_state == state::PASS && hub_timer::should_pass() ) && !swerve_in_scoring_zone;
+        return ( should_score || should_pass ) && swerve::is_flat( 10_deg );
     }
 
     units::revolutions_per_minute_t random_rpm_drop() {
