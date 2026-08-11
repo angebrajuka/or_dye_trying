@@ -267,6 +267,38 @@ vec3 vec3::cross( const vec3 &other ) const {
     return vec3{ (y * other.z) - (z * other.y), (z * other.x) - (x * other.z), (x * other.y) - (y * other.x) };
 }
 
+
+vec3 vec3::rotated_around_x( units::degree_t theta ) const {
+    auto sin_theta = units::math::sin( theta );
+    auto cos_theta = units::math::cos( theta );
+    return vec3{
+        x, 
+        y * cos_theta - z * sin_theta, 
+        y *  sin_theta + z * cos_theta
+    };
+}
+
+vec3 vec3::rotated_around_y( units::degree_t theta ) const {
+    auto sin_theta = units::math::sin( theta );
+    auto cos_theta = units::math::cos( theta );
+    return vec3{
+        x * cos_theta + z * sin_theta,
+        y,
+        -x * sin_theta + z * cos_theta
+    };
+}
+
+vec3 vec3::rotated_around_z( units::degree_t theta ) const {
+    auto sin_theta = units::math::sin( theta );
+    auto cos_theta = units::math::cos( theta );
+    return vec3{
+        x * cos_theta - y * sin_theta,
+        x * sin_theta + y * cos_theta,
+        z
+    };
+}
+
+
 frc::Translation3d vec3::t() const {
     return frc::Translation3d{ units::meter_t{x}, units::meter_t{y}, units::meter_t{z} };
 }

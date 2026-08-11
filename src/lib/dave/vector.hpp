@@ -75,6 +75,9 @@ struct vec3 {
     vec3 projected_onto( const vec3 &onto ) const;
     double dot( const vec3 &other ) const;
     vec3 cross( const vec3 &other ) const;
+    vec3 rotated_around_x( units::degree_t theta ) const;
+    vec3 rotated_around_y( units::degree_t theta ) const;
+    vec3 rotated_around_z( units::degree_t theta ) const;
 
     frc::Translation3d t() const;
 
