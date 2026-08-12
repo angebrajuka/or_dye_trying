@@ -193,7 +193,7 @@ namespace swerve {
 
 
     static double get_teleop_turn_input() {
-        return oi::get_axis_driver( frc::XboxController::Axis::kRightX, DEFAULT_DEADBAND, oi::input_shaping_function::CUSTOM );
+        return -oi::get_axis_driver( frc::XboxController::Axis::kRightX, DEFAULT_DEADBAND, oi::input_shaping_function::CUSTOM );
 
         // double left = oi::shape_input( oi::xbox_driver.GetLeftTriggerAxis(), oi::input_shaping_function::LINEAR );
         // double right = oi::shape_input( oi::xbox_driver.GetRightTriggerAxis(), oi::input_shaping_function::LINEAR );
@@ -330,6 +330,10 @@ namespace swerve {
         snap_target_offset = offset;
         active_snap_params = params;
         active_turn_constraints = constraints;
+    }
+
+    void snap_closest_90() {
+        snap_heading( vec2{ 1.0, get_heading() }.closest_from( { vec2{1,0}, vec2{0,1}, vec2{-1,0}, vec2{0,-1} } ).theta() );
     }
 
     bool right_stick_snap() {

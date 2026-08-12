@@ -41,8 +41,6 @@ void robot_init() {
         cfg::prac_bot_configs();
     }
 
-    field::field_symmetry = field::symmetry_type::ROTATIONAL;
-
     swerve::init();
     intake::init();
     dye::init();
@@ -70,43 +68,57 @@ void teleop_periodic() {
         auto_routine->process();
     }
 
-    if( oi::xbox_driver.GetXButton() ) {
+    bool intake_button = oi::xbox_driver.GetRightTriggerAxis() > 0.5;
+    bool vomit_button = oi::xbox_driver.GetRightBumperButton();
+    bool enable_shooter_button = oi::xbox_driver.GetLeftTriggerAxis() > 0.5;
+    bool disable_shooter_button = oi::xbox_driver.GetLeftBumperButton();
+
+    if( enable_shooter_button ) {
         shooter::set_intention( shooter::intention::AUTO );
-    } else if( oi::xbox_driver.GetYButton() ) {
+    } else if( disable_shooter_button ) {
         shooter::set_intention( shooter::intention::FORCE_STOW );
     }
 
-    if( oi::xbox_driver.GetAButton() ) {
+
+    if( intake_button ) {
         intake::set_intention( intake::intention::SUCC );
-    } else if( oi::xbox_driver.GetBButton() ) {
+    } else if( vomit_button ) {
         intake::set_intention( intake::intention::VOMIT );
     } else {
         intake::set_intention( intake::intention::IDLE );
     }
 
-    vec2 swerve_pos = swerve::get_vec2();
-    vec2 swerve_pos_future = swerve::get_vec2() + swerve::get_field_speeds().xy_output * 0.3;
-    bool any_assist = false;
+    // TRENCH ASSIST
+    bool assisting = false;
     vec2 alliance_adjusted_stick = oi::get_left_stick_driver();
     if( field::is_bot_red() ) {
         alliance_adjusted_stick *= -1;
     }
-    for( auto &assist : k_trench_assists ) {
-        if( assist.active_area.contains_line( swerve_pos, swerve_pos_future ) && alliance_adjusted_stick.hat().dot( assist.active_joystick_direction ) > 0.87 ) {
-            any_assist = true;
-            vec2 assist_direction = vec2{ assist.active_joystick_direction.x, 0 }.hat();
-            vec2 target = ( assist.active_area.start + assist.active_area.end ) / 2 + ( assist_direction * assist.active_area.size().y );
-            swerve::pid_line( target, assist_direction );
-            break;
+    if( alliance_adjusted_stick.length() > 0.3 && ! intake_button ) {
+        vec2 swerve_pos = swerve::get_vec2();
+        vec2 swerve_pos_future = swerve::get_vec2() + swerve::get_field_speeds().xy_output * 0.3;
+        for( auto &base_assist : k_trench_assists ) {
+            for( auto &assist : { base_assist, base_assist.mirrored_x(), base_assist.mirrored_y(), base_assist.mirrored_x().mirrored_y() } ) {
+                if( assist.active_area.contains_line( swerve_pos, swerve_pos_future ) && alliance_adjusted_stick.hat().dot( assist.active_joystick_direction ) > 0.85 ) {
+                    assisting = true;
+                    vec2 assist_direction = vec2{ assist.active_joystick_direction.x, 0 }.hat();
+                    vec2 target = ( assist.active_area.start + assist.active_area.end ) / 2 + ( assist_direction * assist.active_area.size().y );
+                    swerve::pid_line( target, assist_direction, swerve::pid_to_point_params{ .feedforward=0.1 }, swerve::strafe_constraints{ .max_speed=alliance_adjusted_stick.length() * swerve::swerve_hardware().strafe_freespeed } );
+                    swerve::snap_closest_90();
+                    break;
+                }
+            }
         }
     }
 
-    if( !any_assist && oi::get_left_stick_driver().length_squared() > 0.001 ) {
-        swerve::strafe_tele();
-    }
+    if( !assisting ) {
+        if( oi::get_left_stick_driver().length_squared() > 0.001 ) {
+            swerve::strafe_tele();
+        }
 
-    if( !any_assist && std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
-        swerve::turn_tele();
+        if( std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
+            swerve::turn_tele();
+        }
     }
 }
 

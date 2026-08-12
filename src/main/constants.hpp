@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vector>
+#include <array>
 
 #include <units/angle.h>
 #include <units/time.h>
@@ -96,19 +97,18 @@ const rectangle_zone k_neutral_zone{ vec2{4.74, 0.0}, vec2{11.801, 8.036} };
 struct trench_assist {
     const rectangle_zone active_area;
     const vec2 active_joystick_direction;
+
+    trench_assist mirrored_x() const {
+        return trench_assist{ active_area.mirrored_x(), vec2{ -active_joystick_direction.x, active_joystick_direction.y } };
+    }
+
+    trench_assist mirrored_y() const {
+        return trench_assist{ active_area.mirrored_y(), vec2{ active_joystick_direction.x, -active_joystick_direction.y } };
+    }
 };
 
 // red depot
-const trench_assist k_assist_1{ rectangle_zone{ vec2{10.4, 0}, vec2{11.9, 1.2} }, vec2{2, -1}.hat() };
-const trench_assist k_assist_2{ rectangle_zone{ vec2{11.9, 0}, vec2{13.4, 1.2} }, vec2{-2, -1}.hat() };
-// red outpost
-const trench_assist k_assist_3{ k_assist_1.active_area.mirrored_y(), vec2{2, 1}.hat() };
-const trench_assist k_assist_4{ k_assist_2.active_area.mirrored_y(), vec2{-2, 1}.hat() };
-// blue outpost
-const trench_assist k_assist_5{ k_assist_3.active_area.mirrored_x(), vec2{-2, 1}.hat() };
-const trench_assist k_assist_6{ k_assist_4.active_area.mirrored_x(), vec2{2, 1}.hat() };
-// blue depot
-const trench_assist k_assist_7{ k_assist_5.active_area.mirrored_y(), vec2{-2, -1}.hat() };
-const trench_assist k_assist_8{ k_assist_6.active_area.mirrored_y(), vec2{2, -1}.hat() };
+trench_assist k_assist_1{ rectangle_zone{ vec2{10.4, 0}, vec2{12.8, 1.3} }, vec2{2, -1}.hat() };
+trench_assist k_assist_2{ rectangle_zone{ vec2{11.0, 0}, vec2{13.4, 1.3} }, vec2{-2, -1}.hat() };
 
-const std::vector<trench_assist> k_trench_assists = { k_assist_1, k_assist_2, k_assist_3, k_assist_4, k_assist_5, k_assist_6, k_assist_7, k_assist_8 };
+std::array<trench_assist, 2> k_trench_assists = { k_assist_1, k_assist_2 };
