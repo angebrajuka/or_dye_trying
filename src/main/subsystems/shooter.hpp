@@ -237,7 +237,7 @@ namespace shooter {
     }
 
     void sim_set_flywheel_rpm( units::revolutions_per_minute_t flywheel_rpm ) {
-        flywheel_sim_model.SetAngularVelocity( -flywheel_rpm / flywheel_gear );
+        flywheel_sim_model.SetAngularVelocity( -flywheel_rpm );
     }
 
     void handle_shot_output( vec2 target, bool stow_hood_override, bool idle_flywheel_override ) {
