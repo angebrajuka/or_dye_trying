@@ -9,6 +9,7 @@
 #include <dave/math.hpp>
 #include <dave/preferences.hpp>
 #include <dave/torque_math.hpp>
+#include <dave/filters/debouncer.hpp>
 
 #include "config.hpp"
 #include "constants.hpp"
@@ -85,6 +86,7 @@ namespace swerve {
     static bool swerve_enabled = true;
     static swerve_lowlevel::SwerveDriveState swerve_synced_state;
     bool sotm_throttle = false;
+    static debouncer turn_input_zeroed = debouncer::rising_edge( 300_ms );
 
     // closed loop
     static pid heading_snap_pid{ k_control_dts };
@@ -196,278 +198,6 @@ namespace swerve {
         double left = oi::shape_input( oi::xbox_driver.GetLeftTriggerAxis(), oi::input_shaping_function::LINEAR );
         double right = oi::shape_input( oi::xbox_driver.GetRightTriggerAxis(), oi::input_shaping_function::LINEAR );
         return left - right;
-    }
-
-
-    void read_inputs() {
-        swerve_synced_state = swerve_hardware().GetState();
-        swerve_hardware().refresh_pigeon_signals();
-    }
-
-    void handle_states() {
-        auto &hardware = swerve_hardware();
-
-        frc::SmartDashboard::PutString( "swerve/strafe_mode", magic_enum::enum_name(active_strafe_mode) );
-        frc::SmartDashboard::PutString( "swerve/turn_mode", magic_enum::enum_name(active_turn_mode) );
-
-        vec2 pose = get_vec2();
-
-        switch( active_strafe_mode ) {
-
-            case strafe_mode::X_LOCK: {
-            } [[fallthrough]]; // fall through to IDLE for when turn_mode isn't in X_LOCK anymore
-
-            case strafe_mode::IDLE: {
-                active_strafe_constraints = strafe_constraints{};
-                xy_out = vec2::zero;
-                strafe_desaturation_bias = 0.0;
-            } break;
-
-            case strafe_mode::OPENLOOP: {
-            } break;
-
-            case strafe_mode::JOYSTICK: {
-                double scale = teleop_strafe_speed;
-                vec2 stick = oi::get_left_stick_driver( DEFAULT_DEADBAND, oi::input_shaping_function::CUSTOM );
-                if( field::is_bot_red() ) {
-                    stick *= -1;
-                }
-                xy_out = stick * scale;
-                active_strafe_constraints.max_accel = 17.5_mps_sq * (double)teleop_torque;
-                active_strafe_constraints.max_speed = 4.5_mps;
-            } break;
-
-            case strafe_mode::PID_TO_POINT: {
-                vec2 delta = pid_to_point_target - get_vec2();
-                double err = delta.length();
-                double feedback = 0;
-
-                feedback = to_point_pid.calculate( err, active_pid_point_params.slot );
-
-                xy_out = delta.hat() * ( feedback + active_pid_point_params.feedforward );
-            } break;
-
-            case strafe_mode::PID_LINE: {
-                // TODO lookahead based on max accel?
-                constexpr double lookahead_m = 0.6;
-
-                vec2 pose_to_target = ( pid_to_point_target - pose );
-                vec2 parallel_diff = pose_to_target.projected_onto( pid_line_direction );
-                vec2 cross_track = pose_to_target - parallel_diff;
-                vec2 closest_line_point = pose + cross_track;
-
-                double cross_track_error = cross_track.length();
-                double parallel_error = parallel_diff.length();
-
-                double line_lookahead = std::max( lookahead_m - cross_track_error, 0.0 );
-
-                vec2 lookahead = closest_line_point.moved_towards( pid_to_point_target, line_lookahead );
-                vec2 delta = lookahead - pose;
-
-                double err = cross_track_error + parallel_error;
-
-                double feedback = to_point_pid.calculate( err, active_pid_point_params.slot );
-
-                xy_out = delta.hat() * ( feedback + active_pid_point_params.feedforward );
-            } break;
-
-            case strafe_mode::PID_ARC: {
-                // TODO lookahead based on max accel?
-                constexpr double lookahead_m = 0.6;
-
-                double arc_radius = ( pid_arc_center - pid_to_point_target ).length();
-                vec2 center_to_target = pid_to_point_target - pid_arc_center;
-                vec2 center_to_pose = pose - pid_arc_center;
-                vec2 center_to_arc_point = center_to_pose.hat() * arc_radius;
-                vec2 closest_arc_point = center_to_arc_point + pid_arc_center;
-                double cross_track_error = ( closest_arc_point - pose ).length();
-                double radial_error = wrap_angle( center_to_target.theta() - center_to_pose.theta() ).value() * arc_radius;
-
-                double arc_lookahead = std::max( lookahead_m - cross_track_error, 0.0 );
-                vec2 lookahead = pid_arc_center + center_to_arc_point.rotated_towards( center_to_target, units::radian_t{arc_lookahead / arc_radius} );
-                vec2 delta = lookahead - pose;
-
-                double err = cross_track_error + std::abs( radial_error );
-                double feedback  = to_point_pid.calculate( err, active_pid_point_params.slot );
-
-                xy_out = delta.hat() * ( feedback + active_pid_point_params.feedforward );
-            } break;
-
-            case strafe_mode::PID_SPEEDS: {
-                // TODO
-                active_strafe_constraints = strafe_constraints{};
-                xy_out = vec2::zero;
-                strafe_desaturation_bias = 0.0;
-            } break;
-
-            case strafe_mode::STTBOLLS: {
-                // TODO
-                active_strafe_constraints = strafe_constraints{};
-                xy_out = vec2::zero;
-                strafe_desaturation_bias = 0.0;
-            } break;
-        }
-
-
-        switch( active_turn_mode ) {
-
-            case turn_mode::X_LOCK: {
-            } [[fallthrough]]; // fall through to IDLE for when strafe_mode isn't in X_LOCK anymore
-
-            case turn_mode::IDLE: {
-
-                active_turn_constraints = turn_constraints{};
-                omega_out = 0.0;
-                turn_desaturation_bias = 0.0;
-                center_of_turning = vec2::zero;
-
-            } break;
-
-            case turn_mode::OPENLOOP: {
-            } break;
-
-            case turn_mode::JOYSTICK: {
-
-                const double max_out = teleop_turn_speed;
-                omega_out = get_teleop_turn_input() * max_out;
-                active_turn_constraints.max_accel = 900_deg_per_s_sq * (double)teleop_torque;
-                active_turn_constraints.max_speed = 600_deg_per_s;
-                turn_desaturation_bias = 1.0;
-                center_of_turning = vec2::zero;
-
-            } break;
-
-            case turn_mode::FACE_TARGET: {
-
-                vec2 towards_target = snap_target - pose;
-                vec2 speeds = get_field_speeds().xy_output;
-                heading_snap_target = towards_target.theta() + snap_target_offset;
-
-                vec2 speeds_towards_target = speeds.projected_onto( towards_target );
-                vec2 speeds_perpendicular = speeds - speeds_towards_target;
-                double direction = signum( towards_target.cross( speeds_perpendicular ) );
-                units::radians_per_second_t target_omega = 1_rad_per_s * speeds_perpendicular.length() / towards_target.length() * (-direction);
-
-                active_snap_params.feedforward_velocity = target_omega;
-                active_snap_params.desaturation_bias = 0.1;
-
-            } [[fallthrough]]; // fall through to SNAP
-
-            case turn_mode::SNAP: {
-
-                omega_out = heading_snap_pid.calculate(
-                    get_heading().value(), pid_target{ heading_snap_target.value(), active_snap_params.feedforward_velocity.value() },
-                    active_snap_params.slot
-                );
-
-                if( is_at_snap( active_snap_params.deadzone ) && active_snap_params.feedforward_velocity == 0_deg_per_s ) {
-                    omega_out = 0;
-                }
-
-                turn_desaturation_bias = active_snap_params.desaturation_bias;
-                center_of_turning = vec2::zero;
-
-            } break;
-
-            case turn_mode::PID_SPEED: {
-                // TODO
-                active_turn_constraints = turn_constraints{};
-                omega_out = 0.0;
-                turn_desaturation_bias = 0.0;
-                center_of_turning = vec2::zero;
-            } break;
-
-            case turn_mode::STTBOLLS: {
-                // TODO
-                active_turn_constraints = turn_constraints{};
-                omega_out = 0.0;
-                turn_desaturation_bias = 0.0;
-                center_of_turning = vec2::zero;
-            } break;
-
-            case turn_mode::FACE_STRAFE_DIR: {
-                // TODO
-                active_turn_constraints = turn_constraints{};
-                omega_out = 0.0;
-                turn_desaturation_bias = 0.0;
-                center_of_turning = vec2::zero;
-            } break;
-        }
-
-        // apply max strafe speed constraint
-        vec2 field_speeds = get_field_speeds().xy_output;
-        vec2 speeds = field_speeds.projected_onto( xy_out );
-        double strafe_speed_percent = speeds.length() / hardware.strafe_freespeed.value();
-        if( field_speeds.dot( xy_out ) < 0 ) { // current speeds point away from desired output
-            strafe_speed_percent *= -1;
-        }
-        double max_xy_output = clamp_output( xy_out.length(), strafe_speed_percent, active_strafe_constraints.max_speed / hardware.strafe_freespeed, 1.0 );
-        xy_out = xy_out.clamped( max_xy_output );
-
-        // sotm speed clamp (only for HUB)
-        if( sotm_throttle ) {
-            vec2 towards_hub = k_hub - pose;
-            double dot = towards_hub.hat().dot( xy_out.hat() );
-            constexpr double ideal_dot = 0.3683;
-
-            double limit = 1.0;
-            if( dot > ideal_dot ) {
-                limit = remap( 1 - dot, ideal_dot, 1, 0.3, 0.8 );
-            } else {
-                limit = remap( dot, -1, ideal_dot, 0.5, 0.8 );
-            }
-
-            xy_out = xy_out.clamped( limit );
-        }
-
-        // apply max turn speed constraint
-        double omega_speed_percent = (double)( get_heading_rate() / hardware.omega_freespeed );
-        double max_speed_percent = active_turn_constraints.max_speed / hardware.omega_freespeed;
-        omega_out = clamp_output( omega_out, omega_speed_percent, max_speed_percent, 1.0 );
-    }
-
-    void set_outputs() {
-
-        swerve_lowlevel &hardware = swerve_hardware();
-
-        if( !swerve_enabled ) {
-
-            hardware.set_control_disable();
-
-        } else if( active_strafe_mode == strafe_mode::X_LOCK && active_turn_mode == turn_mode::X_LOCK ) {
-
-            hardware.set_control_x_lock();
-
-        } else {
-
-            auto max_accel = active_strafe_constraints.max_accel;
-            if( sotm_throttle && max_accel > 10_mps_sq ) {
-                max_accel = 10_mps_sq;
-            }
-            hardware.set_control( swerve_request{
-                .target_output = field_relative_output{ xy_out, omega_out },
-                .max_linear_accel = max_accel,
-                .max_angular_accel = active_turn_constraints.max_accel,
-                .turn_bias = 0.5 + turn_desaturation_bias - strafe_desaturation_bias,
-                .center_of_rotation = center_of_turning,
-            } );
-
-        }
-    }
-
-    void update_dashboard() {
-        swerve_hardware().update_nt();
-
-        bool chillin_like_a_villan = true;
-        for( auto &swerve_module : lowlevel_inst->GetModules() ) {
-            int id = swerve_module->GetDriveMotor().GetDeviceID();
-            double celcius = swerve_module->GetDriveMotor().GetDeviceTemp().GetValueAsDouble();
-            frc::SmartDashboard::PutNumber( "health/drive_temp_" + std::to_string(id), celcius );
-            if( celcius > 67 ) {
-                chillin_like_a_villan = false;
-            }
-        }
-        frc::SmartDashboard::PutBoolean( "health/drive_temperature_warning", chillin_like_a_villan );
     }
 
 
@@ -603,4 +333,283 @@ namespace swerve {
         active_turn_constraints = constraints;
     }
 
+    void read_inputs() {
+        swerve_synced_state = swerve_hardware().GetState();
+        swerve_hardware().refresh_pigeon_signals();
+        turn_input_zeroed.calculate( std::abs( get_teleop_turn_input() ) < 0.001 );
+    }
+
+    void handle_states() {
+        auto &hardware = swerve_hardware();
+
+        frc::SmartDashboard::PutString( "swerve/strafe_mode", magic_enum::enum_name(active_strafe_mode) );
+        frc::SmartDashboard::PutString( "swerve/turn_mode", magic_enum::enum_name(active_turn_mode) );
+
+        vec2 pose = get_vec2();
+
+        switch( active_strafe_mode ) {
+
+            case strafe_mode::X_LOCK: {
+            } [[fallthrough]]; // fall through to IDLE for when turn_mode isn't in X_LOCK anymore
+
+            case strafe_mode::IDLE: {
+                active_strafe_constraints = strafe_constraints{};
+                xy_out = vec2::zero;
+                strafe_desaturation_bias = 0.0;
+            } break;
+
+            case strafe_mode::OPENLOOP: {
+            } break;
+
+            case strafe_mode::JOYSTICK: {
+                double scale = teleop_strafe_speed;
+                vec2 stick = oi::get_left_stick_driver( DEFAULT_DEADBAND, oi::input_shaping_function::CUSTOM );
+                if( field::is_bot_red() ) {
+                    stick *= -1;
+                }
+                xy_out = stick * scale;
+                active_strafe_constraints.max_accel = 17.5_mps_sq * (double)teleop_torque;
+                active_strafe_constraints.max_speed = 4.5_mps;
+            } break;
+
+            case strafe_mode::PID_TO_POINT: {
+                vec2 delta = pid_to_point_target - get_vec2();
+                double err = delta.length();
+                double feedback = 0;
+
+                feedback = to_point_pid.calculate( err, active_pid_point_params.slot );
+
+                xy_out = delta.hat() * ( feedback + active_pid_point_params.feedforward );
+            } break;
+
+            case strafe_mode::PID_LINE: {
+                // TODO lookahead based on max accel?
+                constexpr double lookahead_m = 0.6;
+
+                vec2 pose_to_target = ( pid_to_point_target - pose );
+                vec2 parallel_diff = pose_to_target.projected_onto( pid_line_direction );
+                vec2 cross_track = pose_to_target - parallel_diff;
+                vec2 closest_line_point = pose + cross_track;
+
+                double cross_track_error = cross_track.length();
+                double parallel_error = parallel_diff.length();
+
+                double line_lookahead = std::max( lookahead_m - cross_track_error, 0.0 );
+
+                vec2 lookahead = closest_line_point.moved_towards( pid_to_point_target, line_lookahead );
+                vec2 delta = lookahead - pose;
+
+                double err = cross_track_error + parallel_error;
+
+                double feedback = to_point_pid.calculate( err, active_pid_point_params.slot );
+
+                xy_out = delta.hat() * ( feedback + active_pid_point_params.feedforward );
+            } break;
+
+            case strafe_mode::PID_ARC: {
+                // TODO lookahead based on max accel?
+                constexpr double lookahead_m = 0.6;
+
+                double arc_radius = ( pid_arc_center - pid_to_point_target ).length();
+                vec2 center_to_target = pid_to_point_target - pid_arc_center;
+                vec2 center_to_pose = pose - pid_arc_center;
+                vec2 center_to_arc_point = center_to_pose.hat() * arc_radius;
+                vec2 closest_arc_point = center_to_arc_point + pid_arc_center;
+                double cross_track_error = ( closest_arc_point - pose ).length();
+                double radial_error = wrap_angle( center_to_target.theta() - center_to_pose.theta() ).value() * arc_radius;
+
+                double arc_lookahead = std::max( lookahead_m - cross_track_error, 0.0 );
+                vec2 lookahead = pid_arc_center + center_to_arc_point.rotated_towards( center_to_target, units::radian_t{arc_lookahead / arc_radius} );
+                vec2 delta = lookahead - pose;
+
+                double err = cross_track_error + std::abs( radial_error );
+                double feedback  = to_point_pid.calculate( err, active_pid_point_params.slot );
+
+                xy_out = delta.hat() * ( feedback + active_pid_point_params.feedforward );
+            } break;
+
+            case strafe_mode::PID_SPEEDS: {
+                // TODO
+                active_strafe_constraints = strafe_constraints{};
+                xy_out = vec2::zero;
+                strafe_desaturation_bias = 0.0;
+            } break;
+
+            case strafe_mode::STTBOLLS: {
+                // TODO
+                active_strafe_constraints = strafe_constraints{};
+                xy_out = vec2::zero;
+                strafe_desaturation_bias = 0.0;
+            } break;
+        }
+
+
+        switch( active_turn_mode ) {
+
+            case turn_mode::X_LOCK: {
+            } [[fallthrough]]; // fall through to IDLE for when strafe_mode isn't in X_LOCK anymore
+
+            case turn_mode::IDLE: {
+
+                active_turn_constraints = turn_constraints{};
+                omega_out = 0.0;
+                turn_desaturation_bias = 0.0;
+                center_of_turning = vec2::zero;
+
+                if( frc::DriverStation::IsTeleopEnabled() && turn_input_zeroed ) {
+                    snap_heading( get_heading() );
+                }
+
+            } break;
+
+            case turn_mode::OPENLOOP: {
+            } break;
+
+            case turn_mode::JOYSTICK: {
+
+                const double max_out = teleop_turn_speed;
+                omega_out = get_teleop_turn_input() * max_out;
+                active_turn_constraints.max_accel = 900_deg_per_s_sq * (double)teleop_torque;
+                active_turn_constraints.max_speed = 600_deg_per_s;
+                turn_desaturation_bias = 1.0;
+                center_of_turning = vec2::zero;
+
+                if( turn_input_zeroed ) {
+                    snap_heading( get_heading() );
+                }
+
+            } break;
+
+            case turn_mode::FACE_TARGET: {
+
+                vec2 towards_target = snap_target - pose;
+                vec2 speeds = get_field_speeds().xy_output;
+                heading_snap_target = towards_target.theta() + snap_target_offset;
+
+                vec2 speeds_towards_target = speeds.projected_onto( towards_target );
+                vec2 speeds_perpendicular = speeds - speeds_towards_target;
+                double direction = signum( towards_target.cross( speeds_perpendicular ) );
+                units::radians_per_second_t target_omega = 1_rad_per_s * speeds_perpendicular.length() / towards_target.length() * (-direction);
+
+                active_snap_params.feedforward_velocity = target_omega;
+                active_snap_params.desaturation_bias = 0.1;
+
+            } [[fallthrough]]; // fall through to SNAP
+
+            case turn_mode::SNAP: {
+
+                omega_out = heading_snap_pid.calculate(
+                    get_heading().value(), pid_target{ heading_snap_target.value(), active_snap_params.feedforward_velocity.value() },
+                    active_snap_params.slot
+                );
+
+                if( is_at_snap( active_snap_params.deadzone ) && active_snap_params.feedforward_velocity == 0_deg_per_s ) {
+                    omega_out = 0;
+                }
+
+                turn_desaturation_bias = active_snap_params.desaturation_bias;
+                center_of_turning = vec2::zero;
+
+            } break;
+
+            case turn_mode::PID_SPEED: {
+                // TODO
+                active_turn_constraints = turn_constraints{};
+                omega_out = 0.0;
+                turn_desaturation_bias = 0.0;
+                center_of_turning = vec2::zero;
+            } break;
+
+            case turn_mode::STTBOLLS: {
+                // TODO
+                active_turn_constraints = turn_constraints{};
+                omega_out = 0.0;
+                turn_desaturation_bias = 0.0;
+                center_of_turning = vec2::zero;
+            } break;
+
+            case turn_mode::FACE_STRAFE_DIR: {
+                // TODO
+                active_turn_constraints = turn_constraints{};
+                omega_out = 0.0;
+                turn_desaturation_bias = 0.0;
+                center_of_turning = vec2::zero;
+            } break;
+        }
+
+        // apply max strafe speed constraint
+        vec2 field_speeds = get_field_speeds().xy_output;
+        vec2 speeds = field_speeds.projected_onto( xy_out );
+        double strafe_speed_percent = speeds.length() / hardware.strafe_freespeed.value();
+        if( field_speeds.dot( xy_out ) < 0 ) { // current speeds point away from desired output
+            strafe_speed_percent *= -1;
+        }
+        double max_xy_output = clamp_output( xy_out.length(), strafe_speed_percent, active_strafe_constraints.max_speed / hardware.strafe_freespeed, 1.0 );
+        xy_out = xy_out.clamped( max_xy_output );
+
+        // sotm speed clamp (only for HUB)
+        if( sotm_throttle ) {
+            vec2 towards_hub = k_hub - pose;
+            double dot = towards_hub.hat().dot( xy_out.hat() );
+            constexpr double ideal_dot = 0.3683;
+
+            double limit = 1.0;
+            if( dot > ideal_dot ) {
+                limit = remap( 1 - dot, ideal_dot, 1, 0.3, 0.8 );
+            } else {
+                limit = remap( dot, -1, ideal_dot, 0.5, 0.8 );
+            }
+
+            xy_out = xy_out.clamped( limit );
+        }
+
+        // apply max turn speed constraint
+        double omega_speed_percent = (double)( get_heading_rate() / hardware.omega_freespeed );
+        double max_speed_percent = active_turn_constraints.max_speed / hardware.omega_freespeed;
+        omega_out = clamp_output( omega_out, omega_speed_percent, max_speed_percent, 1.0 );
+    }
+
+    void set_outputs() {
+
+        swerve_lowlevel &hardware = swerve_hardware();
+
+        if( !swerve_enabled ) {
+
+            hardware.set_control_disable();
+
+        } else if( active_strafe_mode == strafe_mode::X_LOCK && active_turn_mode == turn_mode::X_LOCK ) {
+
+            hardware.set_control_x_lock();
+
+        } else {
+
+            auto max_accel = active_strafe_constraints.max_accel;
+            if( sotm_throttle && max_accel > 10_mps_sq ) {
+                max_accel = 10_mps_sq;
+            }
+            hardware.set_control( swerve_request{
+                .target_output = field_relative_output{ xy_out, omega_out },
+                .max_linear_accel = max_accel,
+                .max_angular_accel = active_turn_constraints.max_accel,
+                .turn_bias = 0.5 + turn_desaturation_bias - strafe_desaturation_bias,
+                .center_of_rotation = center_of_turning,
+            } );
+
+        }
+    }
+
+    void update_dashboard() {
+        swerve_hardware().update_nt();
+
+        bool chillin_like_a_villan = true;
+        for( auto &swerve_module : lowlevel_inst->GetModules() ) {
+            int id = swerve_module->GetDriveMotor().GetDeviceID();
+            double celcius = swerve_module->GetDriveMotor().GetDeviceTemp().GetValueAsDouble();
+            frc::SmartDashboard::PutNumber( "health/drive_temp_" + std::to_string(id), celcius );
+            if( celcius > 67 ) {
+                chillin_like_a_villan = false;
+            }
+        }
+        frc::SmartDashboard::PutBoolean( "health/drive_temperature_warning", chillin_like_a_villan );
+    }
 }
