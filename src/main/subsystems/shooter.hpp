@@ -169,7 +169,7 @@ namespace shooter {
 
                 bool swerve_in_scoring_zone = !k_neutral_zone.contains( me ) && ( k_hub - me ).length_squared() < 6.1 * 6.1;
                 bool should_score = hub_timer::should_score() && swerve_in_scoring_zone;
-                bool should_pass = hub_timer::should_pass() && !swerve_in_scoring_zone;
+                bool should_pass = hub_timer::should_pass() && !swerve_in_scoring_zone && !frc::DriverStation::IsAutonomous();
                 // hopefully we can score... if none of the other ICKY conditions hit...
 
                 if( k_trenches.contains_line( me, me_in_300_ms ) ) {
