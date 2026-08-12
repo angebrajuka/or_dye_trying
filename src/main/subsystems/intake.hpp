@@ -71,16 +71,6 @@ namespace intake {
     static frc::Timer state_timer{};
     static dash_toggle dash_toggle_enable{ "intake_enable" };
 
-    // SIM
-    frc::sim::DCMotorSim m_motorSimModel{
-        frc::LinearSystemId::DCMotorSystem(
-            frc::DCMotor::KrakenX44FOC(1),
-            0.067_kg_sq_m,
-            cfg::intake::pivot_config.Feedback.SensorToMechanismRatio
-        ),
-        frc::DCMotor::KrakenX44FOC(1)
-    };
-
     void init() {
         configure( pivot, cfg::intake::pivot_config );
         configure( roller_left, cfg::intake::left_roller_config );
@@ -247,18 +237,6 @@ namespace intake {
         return current_state;
     }
 
-    void sim_periodic() {
-        auto& talonFXSim = pivot.GetSimState();
-
-        talonFXSim.SetSupplyVoltage( frc::RobotController::GetBatteryVoltage() );
-
-        auto motorVoltage = talonFXSim.GetMotorVoltage();
-
-        m_motorSimModel.SetInputVoltage(motorVoltage);
-        m_motorSimModel.Update( 10_ms );
-
-        talonFXSim.SetRawRotorPosition( cfg::intake::pivot_config.Feedback.SensorToMechanismRatio * m_motorSimModel.GetAngularPosition());
-        talonFXSim.SetRotorVelocity( cfg::intake::pivot_config.Feedback.SensorToMechanismRatio * m_motorSimModel.GetAngularVelocity());
-    }
+    ctre::phoenix6::sim::TalonFXSimState& get_pivot_sim() { return pivot.GetSimState(); }
 
 }

@@ -31,7 +31,7 @@ void sim_spawn_ball( vec3 origin, vec3 velocity ) {
 }
 
 // returns resultant flywheel rpm
-void sim_shoot_ball() {
+void sim_shoot_ball( frc::sim::DCMotorSim &flywheel_sim_model ) {
     units::radians_per_second_t Wi = shooter::get_flywheel_rpm();
     units::meters_per_second_t Vi = 72_in / 1_s;
 
@@ -49,11 +49,11 @@ void sim_shoot_ball() {
 
     sim_spawn_ball( vec3{ swerve::get_vec2(), 0.45 }, shot_velocity + vec3{ swerve::get_field_speeds().xy_output } );
 
-    shooter::sim_set_flywheel_rpm( 1_rad * Wf);
+    flywheel_sim_model.SetAngularVelocity( -1_rad * Wf );
 }
 
 
-void simulate_balls() {
+void simulate_balls( frc::sim::DCMotorSim &flywheel_sim_model ) {
     static int scored = 0;
     static units::turn_t last_shot_dye_position = 0_deg;
     static bool feeding_ballz = false;
@@ -67,7 +67,7 @@ void simulate_balls() {
 
     if( feeding_ballz && dye::get_position() - last_shot_dye_position > 0.125_tr ) {
         last_shot_dye_position = dye::get_position() + units::degree_t{ (double)randi( -5, 5 ) };
-        sim_shoot_ball();
+        sim_shoot_ball( flywheel_sim_model );
     }
 
     for( int i=0; i < simulated_balls_positions.size(); ++i ) {

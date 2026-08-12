@@ -196,10 +196,7 @@ void robot_periodic() {
     leds::set_outputs();
 
     if( frc::RobotBase::IsSimulation() ) {
-        dye::sim_periodic();
-        intake::sim_periodic();
-        shooter::sim_periodic();
-        sim_update_components();
+        sim_periodic();
     }
 
     swerve::update_dashboard();

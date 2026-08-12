@@ -2,9 +2,6 @@
 
 #include <magic_enum/magic_enum.hpp>
 
-#include <frc/simulation/DCMotorSim.h>
-#include <frc/system/plant/LinearSystemId.h>
-#include <frc/system/plant/DCMotor.h>
 #include <frc/RobotBase.h>
 #include <frc/RobotController.h>
 
@@ -42,16 +39,6 @@ namespace dye {
 
     // STATE
     state current_state;
-
-    // SIM
-    frc::sim::DCMotorSim m_motorSimModel{
-        frc::LinearSystemId::DCMotorSystem(
-            frc::DCMotor::KrakenX60FOC(2),
-            0.06_kg_sq_m,
-            cfg::dye::motor_config.Feedback.SensorToMechanismRatio
-        ),
-        frc::DCMotor::KrakenX60FOC(2)
-    };
 
     void init() {
         configure( master, cfg::dye::motor_config );
@@ -104,18 +91,7 @@ namespace dye {
         slave.SetControl( follow_request );
     }
 
-    void sim_periodic() {
-        auto& talonFXSim = master.GetSimState();
+    ctre::phoenix6::sim::TalonFXSimState& get_motor_sim() { return master.GetSimState(); }
 
-        talonFXSim.SetSupplyVoltage( frc::RobotController::GetBatteryVoltage() );
-
-        auto motorVoltage = talonFXSim.GetMotorVoltage();
-
-        m_motorSimModel.SetInputVoltage(motorVoltage);
-        m_motorSimModel.Update( 10_ms );
-
-        talonFXSim.SetRawRotorPosition( cfg::dye::motor_config.Feedback.SensorToMechanismRatio * m_motorSimModel.GetAngularPosition());
-        talonFXSim.SetRotorVelocity( cfg::dye::motor_config.Feedback.SensorToMechanismRatio * m_motorSimModel.GetAngularVelocity());
-    }
 }
 

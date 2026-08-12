@@ -75,35 +75,6 @@ namespace shooter {
     preference tuning_rpm{ "shooter/tuning rpm", 1500 };
     preference tuning_hood_angle{ "shooter/tuning hood angle", 70 };
 
-    // SIM
-    double owl_gear = cfg::shooter::owl_config.Feedback.SensorToMechanismRatio;
-    double hood_gear = cfg::shooter::hood_config.Feedback.SensorToMechanismRatio;
-    double flywheel_gear = cfg::shooter::lower_flywheel_config.Feedback.SensorToMechanismRatio;
-    frc::sim::DCMotorSim owl_sim_model{
-        frc::LinearSystemId::DCMotorSystem(
-            frc::DCMotor::KrakenX44FOC(1),
-            0.0403_kg_sq_m,
-            owl_gear
-        ),
-        frc::DCMotor::KrakenX44FOC(1)
-    };
-    frc::sim::DCMotorSim hood_sim_model{
-        frc::LinearSystemId::DCMotorSystem(
-            frc::DCMotor::KrakenX44FOC(1),
-            0.005_kg_sq_m,
-            hood_gear
-        ),
-        frc::DCMotor::KrakenX44FOC(1)
-    };
-    frc::sim::DCMotorSim flywheel_sim_model{
-        frc::LinearSystemId::DCMotorSystem(
-            frc::DCMotor::KrakenX44FOC(2),
-            k_flywheel_moi,
-            flywheel_gear
-        ),
-        frc::DCMotor::KrakenX44FOC(2)
-    };
-
     void init() {
         configure( owl, cfg::shooter::owl_config );
         configure( hood, cfg::shooter::hood_config );
@@ -245,10 +216,6 @@ namespace shooter {
             && units::math::abs( cached_owl_target - get_owl_angle() ) < 90_deg;
     }
 
-    void sim_set_flywheel_rpm( units::revolutions_per_minute_t flywheel_rpm ) {
-        flywheel_sim_model.SetAngularVelocity( -flywheel_rpm );
-    }
-
     static nt::StructPublisher<frc::Pose3d> tttarget = nt::NetworkTableInstance::GetDefault()
         .GetStructTopic<frc::Pose3d>( "tttarget" ).Publish();
 
@@ -334,28 +301,8 @@ namespace shooter {
         flywheel_slave.SetControl( flywheel_follow );
     }
 
-    static void handle_sim( TalonFX &talon, frc::sim::DCMotorSim &sim_model, double gearing ) {
-        auto& talonFXSim = talon.GetSimState();
-
-        talonFXSim.SetSupplyVoltage( frc::RobotController::GetBatteryVoltage() );
-
-        auto motorVoltage = talonFXSim.GetMotorVoltage();
-
-        sim_model.SetInputVoltage(motorVoltage);
-        sim_model.Update( 10_ms );
-
-        talonFXSim.SetRawRotorPosition( gearing * sim_model.GetAngularPosition());
-        talonFXSim.SetRotorVelocity( gearing * sim_model.GetAngularVelocity());
-    }
-
-    void sim_periodic() {
-
-        handle_sim( owl, owl_sim_model, owl_gear );
-        handle_sim( hood, hood_sim_model, hood_gear );
-        handle_sim( flywheel_master, flywheel_sim_model, flywheel_gear );
-
-        frc::SmartDashboard::PutNumber( "flywheel_sim_rpm", units::revolutions_per_minute_t{flywheel_sim_model.GetAngularVelocity()}.value() );
-
-    }
+    ctre::phoenix6::sim::TalonFXSimState& get_owl_sim() { return owl.GetSimState(); }
+    ctre::phoenix6::sim::TalonFXSimState& get_hood_sim() { return hood.GetSimState(); }
+    ctre::phoenix6::sim::TalonFXSimState& get_flywheel_sim() { return flywheel_master.GetSimState(); }
 
 }
