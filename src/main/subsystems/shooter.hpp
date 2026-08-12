@@ -241,7 +241,7 @@ namespace shooter {
     bool wants_ballz() {
         return ( current_state == state::SCORE || current_state == state::PASS )
             && swerve_is_flat
-            && get_flywheel_rpm() > 1000_rpm
+            && get_flywheel_rpm() > 670_rpm
             && units::math::abs( cached_owl_target - get_owl_angle() ) < 90_deg;
     }
 
