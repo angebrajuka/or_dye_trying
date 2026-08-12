@@ -67,7 +67,6 @@ namespace shooter {
     // STATE
     static intention current_intention = intention::AUTO;
     static state current_state = state::IDLE;
-    bool wants_balls = false;
     bool swerve_is_flat = true;
 
     // DASHBOARD

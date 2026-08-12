@@ -67,34 +67,37 @@ void teleop_periodic() {
         auto_routine->process();
     }
 
-    // if( oi::xbox_driver.GetYButton() ) {
+    if( oi::xbox_driver.GetXButton() ) {
+        shooter::set_intention( shooter::intention::AUTO );
+    } else if( oi::xbox_driver.GetYButton() ) {
+        shooter::set_intention( shooter::intention::FORCE_STOW );
+    }
 
-    //     swerve::x_lock();
+    if( oi::xbox_driver.GetAButton() ) {
+        intake::set_intention( intake::intention::SUCC );
+    } else if( oi::xbox_driver.GetBButton() ) {
+        intake::set_intention( intake::intention::VOMIT );
+    } else {
+        intake::set_intention( intake::intention::IDLE );
+    }
 
-    // } else {
+    if( oi::get_left_stick_driver().length_squared() > 0.001 ) {
+        swerve::strafe_tele();
+    }
 
-        shooter::wants_balls = oi::xbox_driver.GetAButton();
-
-        if( oi::get_left_stick_driver().length_squared() > 0.001 ) {
-            swerve::strafe_tele();
+    auto right_stick = oi::get_right_stick_driver();
+    if( right_stick.length() > 0.5 ) {
+        vec2 snap_dir = right_stick.closest_from({ vec2{1,0}, vec2{0,1}, vec2{-1,0}, vec2{0,-1} });
+        if( field::is_bot_red() ) {
+            snap_dir *= -1;
         }
-
-        auto right_stick = oi::get_right_stick_driver();
-        if( oi::xbox_driver.GetXButton() ) {
-            swerve::snap_towards( vec2{6, 7} );
-        } else if( right_stick.length() > 0.5 ) {
-            vec2 snap_dir = right_stick.closest_from({ vec2{1,0}, vec2{0,1}, vec2{-1,0}, vec2{0,-1} });
-            if( field::is_bot_red() ) {
-                snap_dir *= -1;
-            }
-            swerve::snap_heading( snap_dir.theta(),
-                swerve::heading_snap_params{}
-                //swerve::turn_constraints{ .max_speed = 180_deg_per_s }
-            );
-        } else if( std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
-            swerve::turn_tele();
-        }
-    // }
+        swerve::snap_heading( snap_dir.theta(),
+            swerve::heading_snap_params{}
+            //swerve::turn_constraints{ .max_speed = 180_deg_per_s }
+        );
+    } else if( std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
+        swerve::turn_tele();
+    }
 }
 
 void tele_exit() {
