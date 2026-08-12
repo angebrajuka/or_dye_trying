@@ -36,6 +36,9 @@ constexpr units::degree_t k_hood_max = 80_deg;
 constexpr units::meter_t k_flywheel_radius = 2_in;
 constexpr units::kilogram_square_meter_t k_flywheel_moi = 2.05 * 0.00117056_kg_sq_m;
 constexpr units::kilogram_t k_ball_heft = 0.48_lb;
+constexpr units::meter_t k_ball_radius = 3_in;
+constexpr units::kilogram_square_meter_t k_ball_moi = (2.0/5.0) * k_ball_heft * k_ball_radius * k_ball_radius;
+
 
 constexpr shotmap_measurement k_hub_shotmap[] = {
     {  48_in,   76.0_deg,   1350_rpm },
@@ -56,7 +59,7 @@ constexpr shotmap_measurement k_hub_shotmap[] = {
     { 228_in,   66.0_deg,   2100_rpm },
     { 240_in,   65.5_deg,   2160_rpm },
 };
-constexpr auto k_hub_shotmap_trim = 0_rpm;
+constexpr auto k_hub_shotmap_trim = 1.3;
 
 constexpr shotmap_measurement k_pass_shotmap[] = {
     {  72_in,   60.7_deg,   1067_rpm },
@@ -77,7 +80,7 @@ constexpr shotmap_measurement k_pass_shotmap[] = {
     { 408_in,   56.7_deg,   2370_rpm },
     { 564_in,   56.7_deg,   2702_rpm },
 };
-constexpr auto k_pass_shotmap_trim = 0_rpm;
+constexpr auto k_pass_shotmap_trim = 1.3;
 
 
 

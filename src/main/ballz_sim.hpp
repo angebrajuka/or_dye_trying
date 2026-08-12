@@ -35,13 +35,14 @@ void sim_shoot_ball( frc::sim::DCMotorSim &flywheel_sim_model ) {
     units::radians_per_second_t Wi = shooter::get_flywheel_rpm();
     units::meters_per_second_t Vi = 72_in / 1_s;
 
-    units::energy::joule_t j1 = k_ball_heft * Vi * Vi * 1.1; // times 1.1 because the motors are still applying torque while the ball is going through
+    units::energy::joule_t j1 = k_ball_heft * Vi * Vi;
     units::energy::joule_t j2 = units::energy::joule_t{ k_flywheel_moi.value() * Wi.value() * Wi.value() };
-    auto a = ( j1 + j2 );
-    auto b = ( k_flywheel_moi + ( k_ball_heft * k_flywheel_radius * k_flywheel_radius ) );
-    auto Wf = units::math::sqrt( a / b );
+    auto i = k_flywheel_moi;
+    auto ii = k_ball_heft * k_flywheel_radius * k_flywheel_radius * (3.0/4.0) * (3.0/4.0);
+    auto iii = k_ball_moi * k_flywheel_radius * k_flywheel_radius / ( 4 * k_ball_radius * k_ball_radius );
+    auto Wf = units::math::sqrt( ( j1 + j2 ) / ( i + ii + iii ) );
 
-    units::meters_per_second_t ball_vel = 0.9 * ( Wf * k_flywheel_radius );
+    units::meters_per_second_t ball_vel = 0.67 * ( Wf * k_flywheel_radius );
 
     vec3 shot_velocity = vec3{ ball_vel.value(), 0, 0 }
         .rotated_around_y( -shooter::get_hood_angle() )

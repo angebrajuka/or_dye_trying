@@ -189,7 +189,7 @@ namespace shooter {
 
         // SOTM - TODO make it different for passing?
         vec3 swerve_speeds = swerve::get_chassis_speeds().xy_output + swerve::get_estimated_acceleration().xy_output * 0.1;
-        double rpm_drop_scalar = 0.9;
+        double rpm_drop_scalar = 0.67;
         the_shot *= rpm_drop_scalar;
         the_shot -= swerve_speeds * 1.15;
         the_shot /= rpm_drop_scalar;
