@@ -4,6 +4,8 @@
 #include <networktables/StructTopic.h>
 #include <frc/geometry/Pose3d.h>
 
+#include <magic_enum/magic_enum.hpp>
+
 #include "dave/ctre_common.hpp"
 #include "dave/units_common.hpp"
 
@@ -34,9 +36,6 @@ namespace shooter {
         SCORE, // scoring
         PRE_SCORE,
     };
-
-    std::string state_names[] = { "IDLE", "STOW", "PASS", "SCORE", "PRE_SCORE" };
-    std::string intention_names[] = { "FORCE_STOW", "FORCE_IDLE", "AUTO", "MANUAL" };
 
     // HARDWARE
     static CANcoder crt_little{ cfg::can_crt_little, cfg::canivore };
@@ -191,6 +190,9 @@ namespace shooter {
             } break;
         }
 
+        frc::SmartDashboard::PutString( "shooter/intention", magic_enum::enum_name(current_intention) );
+        frc::SmartDashboard::PutString( "shooter/state", magic_enum::enum_name(current_state) );
+
         swerve::sotm_throttle = ( current_state == state::PRE_SCORE || current_state == state::SCORE );
     }
 
@@ -299,9 +301,6 @@ namespace shooter {
     }
 
     void set_outputs() {
-
-        frc::SmartDashboard::PutString( "shooter/intention", intention_names[(int)current_intention] );
-        frc::SmartDashboard::PutString( "shooter/state", state_names[(int)current_state] );
 
         switch( current_state ) {
             case state::IDLE: {

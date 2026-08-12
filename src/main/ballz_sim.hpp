@@ -8,15 +8,14 @@
 
 #include "dave/vector.hpp"
 #include "dave/units_common.hpp"
-#include "dave/filters/debouncer.hpp"
+#include "dave/filters/hysteresis.hpp"
 
 #include "subsystems/shooter.hpp"
+#include "subsystems/dye.hpp"
 #include "subsystems/swerve.hpp"
 
 std::vector<frc::Pose3d> simulated_balls_positions;
 std::vector<vec3> ball_vels;
-
-debouncer feed_start_delay = debouncer::rising_edge( 200_ms );
 
 int randi( int min, int max ) {
     // Formula for inclusive bounds [min, max]
@@ -56,13 +55,18 @@ void sim_shoot_ball() {
 
 void simulate_balls() {
     static int scored = 0;
-    static int next_ball_delay = 10;
+    static units::turn_t last_shot_dye_position = 0_deg;
+    static bool feeding_ballz = false;
 
-    feed_start_delay.calculate( shooter::wants_ballz() );
+    if( dye::get_velocity() > 200_deg_per_s ) {
+        feeding_ballz = true;
+    } else if( dye::get_velocity() < 10_deg_per_s ) {
+        feeding_ballz = false;
+        last_shot_dye_position = dye::get_position();
+    } 
 
-    --next_ball_delay;
-    if( next_ball_delay <= 0 && feed_start_delay ) {
-        next_ball_delay = randi( 6, 10 );
+    if( feeding_ballz && dye::get_position() - last_shot_dye_position > 0.125_tr ) {
+        last_shot_dye_position = dye::get_position() + units::degree_t{ (double)randi( -5, 5 ) };
         sim_shoot_ball();
     }
 

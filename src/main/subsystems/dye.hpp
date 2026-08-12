@@ -1,5 +1,7 @@
 #pragma once
 
+#include <magic_enum/magic_enum.hpp>
+
 #include <frc/simulation/DCMotorSim.h>
 #include <frc/system/plant/LinearSystemId.h>
 #include <frc/system/plant/DCMotor.h>
@@ -31,10 +33,11 @@ namespace dye {
 
     // STATUS SIGNALS
     static auto &position = master.GetPosition( false );
+    static auto &velocity = master.GetVelocity( false );
 
     // CONTROL REQUESTS
-    static auto agitate_request = VelocityTorqueCurrentFOC{ -120_deg_per_s };
-    static auto feed_request = VelocityTorqueCurrentFOC{ 540_deg_per_s };
+    static auto agitate_request = MotionMagicVelocityTorqueCurrentFOC{ -120_deg_per_s };
+    static auto feed_request = MotionMagicVelocityTorqueCurrentFOC{ 670_deg_per_s };
     static auto follow_request = StrictFollower{ master.GetDeviceID() };
 
     // STATE
@@ -61,11 +64,15 @@ namespace dye {
     }
 
     void read_inputs() {
-        ctre::phoenix6::BaseStatusSignal::RefreshAll( position );
+        ctre::phoenix6::BaseStatusSignal::RefreshAll( position, velocity );
     }
 
     units::degree_t get_position() {
         return position.GetValue();
+    }
+
+    units::degrees_per_second_t get_velocity() {
+        return velocity.GetValue();
     }
 
     void handle_states() {
@@ -74,6 +81,8 @@ namespace dye {
         } else {
             current_state = state::AGITATE;
         }
+
+        frc::SmartDashboard::PutString( "dye/state", magic_enum::enum_name(current_state) );
     }
 
     void set_outputs() {

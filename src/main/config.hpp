@@ -117,8 +117,9 @@ namespace cfg {
                 .WithPeakForwardTorqueCurrent( 80_A )
                 .WithPeakReverseTorqueCurrent( -80_A )
             )
-            .WithClosedLoopRamps( ClosedLoopRampsConfigs{}
-                .WithVoltageClosedLoopRampPeriod( 100_ms )
+            .WithMotionMagic( MotionMagicConfigs{}
+                .WithMotionMagicJerk( 670_tr_per_s_cu )
+                .WithMotionMagicAcceleration( 67_tr_per_s_sq )
             )
             .WithCurrentLimits( CurrentLimitsConfigs{}
                 .WithSupplyCurrentLimit( 30_A )

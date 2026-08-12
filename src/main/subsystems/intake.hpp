@@ -1,5 +1,7 @@
 #pragma once
 
+#include <magic_enum/magic_enum.hpp>
+
 #include <frc/smartdashboard/SmartDashboard.h>
 
 #include <dave/ctre_common.hpp>
@@ -152,7 +154,8 @@ namespace intake {
             } break;
         }
 
-        frc::SmartDashboard::PutNumber("intake_state", (int)current_state);
+        frc::SmartDashboard::PutString( "intake/intention", magic_enum::enum_name(current_intent) );
+        frc::SmartDashboard::PutString( "intake/state", magic_enum::enum_name(current_state) );
     }
 
     static void set_pivot_angle( units::degree_t angle ) {

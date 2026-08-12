@@ -1,5 +1,7 @@
 #pragma once
 
+#include <magic_enum/magic_enum.hpp>
+
 #include <dave/units_common.hpp>
 #include <dave/swerve/swerve_lowlevel.hpp>
 #include <dave/oi.hpp>
@@ -204,6 +206,9 @@ namespace swerve {
 
     void handle_states() {
         auto &hardware = swerve_hardware();
+
+        frc::SmartDashboard::PutString( "swerve/strafe_mode", magic_enum::enum_name(active_strafe_mode) );
+        frc::SmartDashboard::PutString( "swerve/turn_mode", magic_enum::enum_name(active_turn_mode) );
 
         vec2 pose = get_vec2();
 
