@@ -125,14 +125,14 @@ namespace shooter {
 
             case intention::AUTO: {
                 vec2 me = swerve::get_vec2();
-                vec2 me_in_300_ms = me + swerve::get_field_speeds().xy_output * 0.3;
+                vec2 future_me = me + swerve::get_field_speeds().xy_output * 0.3;
 
                 bool swerve_in_scoring_zone = !k_neutral_zone.contains( me ) && ( k_hub - me ).length_squared() < 6.1 * 6.1;
                 bool should_score = hub_timer::should_score() && swerve_in_scoring_zone;
                 bool should_pass = hub_timer::should_pass() && !swerve_in_scoring_zone && !frc::DriverStation::IsAutonomous();
                 // hopefully we can score... if none of the other ICKY conditions hit...
 
-                if( k_trenches.contains_line( me, me_in_300_ms ) ) {
+                if( k_trenches.contains_line( me, future_me ) ) {
                     current_state = should_score ? state::STOW : state::IDLE;
                 } else if( swerve_in_scoring_zone && should_score ) {
                     current_state = state::SCORE;

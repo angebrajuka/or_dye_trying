@@ -87,7 +87,6 @@ struct : public timed_fsm_auton {
                 swerve::pid_to_point( blue_vec2{3.2, 7.4}, swerve::pid_to_point_params{ .feedforward=0.25 }, shooting_constraints );
                 swerve::snap_heading( blue_heading{ !has_state_passed( 1_s ) ? 90_deg : 0_deg }, swerve::heading_snap_params{}, swerve::turn_constraints{ .max_speed=67_deg_per_s } );
                 if( swerve::is_at_point( 6_in ) ) {
-                    intake::set_intention( intake::intention::SUCC );
                     increment_state();
                 }
             } break;
@@ -111,6 +110,7 @@ struct : public timed_fsm_auton {
                 swerve::pid_to_point( blue_vec2{6.167, 7.5}, swerve::pid_to_point_params{}, swerve::strafe_constraints{} );
                 swerve::snap_heading( blue_heading{ 0_deg } );
                 if( swerve::is_at_point( 12_in ) ) {
+                    intake::set_intention( intake::intention::SUCC );
                     shooter::set_intention( shooter::intention::AUTO );
                     increment_state();
                 }
@@ -160,7 +160,6 @@ struct : public timed_fsm_auton {
                 swerve::snap_heading( blue_heading{ !has_state_passed( 1_s ) ? 90_deg : 0_deg }, swerve::heading_snap_params{}, swerve::turn_constraints{ .max_speed=67_deg_per_s } );
                 shooter::set_intention( shooter::intention::AUTO );
                 if( swerve::is_at_point( 6_in ) ) {
-                    intake::set_intention( intake::intention::SUCC );
                     increment_state();
                 }
             } break;
@@ -185,6 +184,7 @@ struct : public timed_fsm_auton {
                 swerve::pid_to_point( blue_vec2{6.167, 7.5}, swerve::pid_to_point_params{}, swerve::strafe_constraints{} );
                 swerve::snap_heading( blue_heading{ 0_deg } );
                 if( swerve::is_at_point( 12_in ) ) {
+                    intake::set_intention( intake::intention::SUCC );
                     increment_state();
                 }
             } break;

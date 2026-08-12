@@ -92,7 +92,9 @@ struct rectangle_zone {
     vec2 start, end;
 
     bool contains( vec2 position ) const;
+    bool almost_contains( vec2 position, vec2 extra_tolerance ) const;
     bool contains_line( vec2 line_start, vec2 line_end ) const;
+    bool almost_contains_line( vec2 line_start, vec2 line_end, vec2 extra_tolerance ) const;
 };
 
 
@@ -100,5 +102,7 @@ struct zone {
     std::vector<rectangle_zone> zones;
 
     bool contains( vec2 position ) const;
+    bool almost_contains( vec2 position, vec2 extra_tolerance ) const;
     bool contains_line( vec2 start, vec2 end ) const;
+    bool almost_contains_line( vec2 line_start, vec2 line_end, vec2 extra_tolerance ) const;
 };

@@ -138,6 +138,14 @@ bool rectangle_zone::contains( vec2 position ) const {
     return position.x >= start.x && position.x <= end.x && position.y >= start.y && position.y <= end.y;
 }
 
+bool rectangle_zone::almost_contains( vec2 position, vec2 extra_tolerance ) const {
+    return position.x >= start.x - extra_tolerance.x
+        && position.x <= end.x + extra_tolerance.x
+        && position.y >= start.y - extra_tolerance.y
+        && position.y <= end.y + extra_tolerance.y;
+}
+
+
 bool liangBarsky(double p, double q, double& t0, double& t1) {
     if (p == 0) {
         if (q < 0) return false; // Parallel and completely outside
@@ -170,6 +178,11 @@ bool rectangle_zone::contains_line( vec2 line_start, vec2 line_end ) const {
     return t0 <= t1;
 }
 
+bool rectangle_zone::almost_contains_line( vec2 line_start, vec2 line_end, vec2 extra_tolerance ) const {
+    return rectangle_zone{ start - extra_tolerance, end + extra_tolerance }.contains_line( line_start, line_end );
+}
+
+
 bool zone::contains( vec2 position ) const {
     for( auto &rect : zones ) {
         if( rect.contains(position) ) {
@@ -179,6 +192,16 @@ bool zone::contains( vec2 position ) const {
     return false;
 }
 
+bool zone::almost_contains( vec2 position, vec2 extra_tolerance ) const {
+    for( auto &rect : zones ) {
+        if( rect.almost_contains(position, extra_tolerance) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
 bool zone::contains_line( vec2 start, vec2 end ) const {
     for( auto &rect : zones ) {
         if( rect.contains_line( start, end ) ) {
@@ -187,3 +210,13 @@ bool zone::contains_line( vec2 start, vec2 end ) const {
     }
     return false;
 }
+
+bool zone::almost_contains_line( vec2 line_start, vec2 line_end, vec2 extra_tolerance ) const {
+    for( auto &rect : zones ) {
+        if( rect.almost_contains_line( line_start, line_end, extra_tolerance ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+

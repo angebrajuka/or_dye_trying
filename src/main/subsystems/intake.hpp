@@ -12,6 +12,7 @@
 #include "config.hpp"
 #include "constants.hpp"
 #include "subsystems/shooter.hpp"
+#include "subsystems/swerve.hpp"
 
 namespace intake {
 
@@ -99,6 +100,9 @@ namespace intake {
         frc::SmartDashboard::PutNumber( "intake_intent", (int)current_intent );
 
         if( current_state != ZEROING ) {
+            vec2 me = swerve::get_vec2();
+            vec2 future_me = me + swerve::get_field_speeds().xy_output * 0.5;
+
             if( current_intent == intention::FORCE_STOW ) {
                 current_state = STOW;
             } else if( current_intent == intention::SUCC ) {
@@ -111,6 +115,10 @@ namespace intake {
                 }
             } else if( current_intent == intention::IDLE ) {
                 current_state = DEPLOY_IDLE;
+            }
+
+            if( current_state == SPRING && k_trenches.almost_contains_line( me, future_me, vec2{ 0.5, 0 } ) ) {
+                current_state = SUCC;
             }
         }
 
