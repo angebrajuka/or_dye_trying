@@ -403,9 +403,9 @@ namespace swerve {
         if( sotm_throttle ) {
             vec2 towards_hub = k_hub - pose;
             double dot = towards_hub.hat().dot( xy_out.hat() );
-            constexpr double ideal_dot = 0.1;
+            constexpr double ideal_dot = 0.3683;
 
-            xy_out = xy_out.clamped( remap( 1 - std::abs( dot - ideal_dot ), 0, 1 + ideal_dot, dot > ideal_dot ? 0.35 : 0.7, 1.0 ) );
+            xy_out = xy_out.clamped( remap( 1 - std::abs( dot - ideal_dot ), 0, 1 + ideal_dot, dot > ideal_dot ? 0.3 : 0.7, 1.0 ) );
         }
 
         // apply max turn speed constraint
