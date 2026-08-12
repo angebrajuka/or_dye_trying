@@ -410,7 +410,14 @@ namespace swerve {
             double dot = towards_hub.hat().dot( xy_out.hat() );
             constexpr double ideal_dot = 0.3683;
 
-            xy_out = xy_out.clamped( remap( 1 - std::abs( dot - ideal_dot ), 0, 1 + ideal_dot, dot > ideal_dot ? 0.3 : 0.7, 1.0 ) );
+            double limit = 1.0;
+            if( dot > ideal_dot ) {
+                limit = remap( 1 - dot, ideal_dot, 1, 0.3, 0.8 );
+            } else {
+                limit = remap( dot, -1, ideal_dot, 0.5, 0.8 );
+            }
+
+            xy_out = xy_out.clamped( limit );
         }
 
         // apply max turn speed constraint

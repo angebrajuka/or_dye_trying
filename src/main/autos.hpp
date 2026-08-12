@@ -19,7 +19,7 @@ struct : public timed_fsm_auton {
 
     const units::meters_per_second_t cross_bump_speed = 2_mps;
     const units::meters_per_second_t intake_sweep_speed = 2.5_mps;
-    const swerve::strafe_constraints shooting_constraints{ .max_speed=0.67_mps, .max_accel=10.0_mps_sq };
+    const swerve::strafe_constraints shooting_constraints{ .max_speed=0.67_mps };
 
     void handle_state( int state ) override {
         switch( state ) {
