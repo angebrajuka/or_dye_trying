@@ -69,6 +69,7 @@ namespace shooter {
     static intention current_intention = intention::AUTO;
     static state current_state = state::IDLE;
     bool swerve_is_flat = true;
+    units::radian_t cached_owl_target = 0_deg;
 
     // DASHBOARD
     preference tuning_rpm{ "shooter/tuning rpm", 1500 };
@@ -240,7 +241,8 @@ namespace shooter {
     bool wants_ballz() {
         return ( current_state == state::SCORE || current_state == state::PASS )
             && swerve_is_flat
-            && get_flywheel_rpm() > 1000_rpm;
+            && get_flywheel_rpm() > 1000_rpm
+            && units::math::abs( cached_owl_target - get_owl_angle() ) < 90_deg;
     }
 
     void sim_set_flywheel_rpm( units::revolutions_per_minute_t flywheel_rpm ) {
@@ -279,6 +281,7 @@ namespace shooter {
         vec2 perp = ( swerve::get_vec2() - target ).rotated_by( 90_deg );
         auto ff = 0.0;//swerve::get_field_speeds().xy_output.projected_onto( perp ).length() / perp.length();
         owl.SetControl( owl_request.WithPosition( target_theta ).WithVelocity( -swerve::get_heading_rate() + units::radians_per_second_t{ ff } ) );
+        cached_owl_target = target_theta;
 
         vec2 shot_2d{ the_shot.xy().length(), the_shot.z };
         auto target_hood_theta = shot_2d.theta();
