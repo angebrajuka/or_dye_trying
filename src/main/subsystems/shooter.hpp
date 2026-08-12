@@ -70,6 +70,10 @@ namespace shooter {
     bool wants_balls = false;
     bool swerve_is_flat = true;
 
+    // DASHBOARD
+    preference tuning_rpm{ "shooter/tuning rpm", 1500 };
+    preference tuning_hood_angle{ "shooter/tuning hood angle", 70 };
+
     // SIM
     double owl_gear = cfg::shooter::owl_config.Feedback.SensorToMechanismRatio;
     double hood_gear = cfg::shooter::hood_config.Feedback.SensorToMechanismRatio;
@@ -162,7 +166,7 @@ namespace shooter {
                 vec2 me = swerve::get_vec2();
                 vec2 me_in_300_ms = me + swerve::get_field_speeds().xy_output * 0.3;
 
-                bool swerve_in_scoring_zone = !k_neutral_zone.contains( me ) && ( k_hub - me ).length_squared() < 6 * 6;
+                bool swerve_in_scoring_zone = !k_neutral_zone.contains( me ) && ( k_hub - me ).length_squared() < 6.1 * 6.1;
                 bool should_score = hub_timer::should_score() && swerve_in_scoring_zone;
                 bool should_pass = hub_timer::should_pass() && !swerve_in_scoring_zone;
                 // hopefully we can score... if none of the other ICKY conditions hit...
@@ -199,23 +203,29 @@ namespace shooter {
         }
     }
 
+    static vec3 get_dashboard_shot() {
+        units::radians_per_second_t speed = units::revolutions_per_minute_t{ tuning_rpm };
+        vec2 shot{ speed.value() * k_flywheel_radius.value(), units::degree_t{ tuning_hood_angle } };
+        return vec3{ shot.x, 0, shot.y };
+    }
+
     // robot-relative 3d ball exit velocity
     vec3 calculate_shot( vec2 target ) {
         vec2 swerve_pos = swerve::get_vec2();
         vec2 diff = target - swerve_pos;
 
-        vec3 the_shot = select_shotmap()
-            .get_shot( units::meter_t{ diff.length() } )
+        vec3 the_shot = 
+            // get_dashboard_shot()
+            select_shotmap().get_shot( units::meter_t{ diff.length() } )
             .rotated_around_z( diff.theta() - swerve::get_heading() );
 
         // TODO tilt compensation (very hard to do in sim)
 
         // SOTM - TODO make it different for passing?
-        vec3 swerve_speeds = swerve::get_chassis_speeds().xy_output + swerve::get_estimated_acceleration().xy_output * 0.2;
+        vec3 swerve_speeds = swerve::get_chassis_speeds().xy_output + swerve::get_estimated_acceleration().xy_output * 0.1;
         double rpm_drop_scalar = 0.9;
         the_shot *= rpm_drop_scalar;
-        double sotm_fudge = 1.25;
-        the_shot -= swerve_speeds * sotm_fudge;
+        the_shot -= swerve_speeds * 1.15;
         the_shot /= rpm_drop_scalar;
 
         return the_shot;
@@ -232,6 +242,8 @@ namespace shooter {
     }
 
     void handle_shot_output( vec2 target, bool stow_hood_override, bool idle_flywheel_override ) {
+        frc::SmartDashboard::PutNumber( "shooter/target_dist", ( swerve::get_vec2() - target ).length() / 0.0254 );
+
         vec3 the_shot = calculate_shot( target );
 
         auto target_theta = the_shot.xy().theta();
@@ -270,8 +282,8 @@ namespace shooter {
 
     void set_outputs() {
 
-        frc::SmartDashboard::PutString( "shooter_intention", intention_names[(int)current_intention] );
-        frc::SmartDashboard::PutString( "shooter_state", state_names[(int)current_state] );
+        frc::SmartDashboard::PutString( "shooter/intention", intention_names[(int)current_intention] );
+        frc::SmartDashboard::PutString( "shooter/state", state_names[(int)current_state] );
 
         switch( current_state ) {
             case state::IDLE: {

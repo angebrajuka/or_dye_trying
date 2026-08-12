@@ -161,16 +161,16 @@ namespace cfg {
 
         TalonFXConfiguration lower_flywheel_config = TalonFXConfiguration{}
             .WithSlot0( Slot0Configs{}
-                .WithKP( 167 )
-                .WithKS( 1 )
+                .WithKP( 67 )
+                .WithKG( 10 )
                 .WithKV( 1 )
             )
             .WithTorqueCurrent( TorqueCurrentConfigs{}
                 .WithPeakForwardTorqueCurrent( 100_A )
-                .WithPeakReverseTorqueCurrent( -5_A )
+                .WithPeakReverseTorqueCurrent( -15_A )
             )
             .WithCurrentLimits( CurrentLimitsConfigs{}
-                .WithSupplyCurrentLimit( 60_A )
+                .WithSupplyCurrentLimit( 80_A )
             )
             .WithMotorOutput( MotorOutputConfigs{}
                 .WithInverted( InvertedValue::CounterClockwise_Positive )
