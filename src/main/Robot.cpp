@@ -89,17 +89,7 @@ void teleop_periodic() {
         swerve::strafe_tele();
     }
 
-    auto right_stick = oi::get_right_stick_driver();
-    if( right_stick.length() > 0.5 ) {
-        vec2 snap_dir = right_stick.closest_from({ vec2{1,0}, vec2{0,1}, vec2{-1,0}, vec2{0,-1} });
-        if( field::is_bot_red() ) {
-            snap_dir *= -1;
-        }
-        swerve::snap_heading( snap_dir.theta(),
-            swerve::heading_snap_params{}
-            //swerve::turn_constraints{ .max_speed = 180_deg_per_s }
-        );
-    } else if( std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
+    if( std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
         swerve::turn_tele();
     }
 }

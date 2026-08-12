@@ -193,11 +193,11 @@ namespace swerve {
 
 
     static double get_teleop_turn_input() {
-        // return oi::get_axis_driver( frc::XboxController::Axis::kRightX, DEFAULT_DEADBAND, oi::input_shaping_function::CUSTOM );
+        return oi::get_axis_driver( frc::XboxController::Axis::kRightX, DEFAULT_DEADBAND, oi::input_shaping_function::CUSTOM );
 
-        double left = oi::shape_input( oi::xbox_driver.GetLeftTriggerAxis(), oi::input_shaping_function::LINEAR );
-        double right = oi::shape_input( oi::xbox_driver.GetRightTriggerAxis(), oi::input_shaping_function::LINEAR );
-        return left - right;
+        // double left = oi::shape_input( oi::xbox_driver.GetLeftTriggerAxis(), oi::input_shaping_function::LINEAR );
+        // double right = oi::shape_input( oi::xbox_driver.GetRightTriggerAxis(), oi::input_shaping_function::LINEAR );
+        // return left - right;
     }
 
 
@@ -278,6 +278,21 @@ namespace swerve {
         active_turn_mode = turn_mode::JOYSTICK;
     }
 
+    bool right_stick_snap() {
+        auto right_stick = oi::get_right_stick_driver();
+        if( right_stick.length() > 0.5 ) {
+            vec2 snap_dir = right_stick.closest_from({ vec2{1,0}, vec2{0,1}, vec2{-1,0}, vec2{0,-1} });
+            if( field::is_bot_red() ) {
+                snap_dir *= -1;
+            }
+            snap_heading( snap_dir.theta(),
+                swerve::heading_snap_params{}
+                //swerve::turn_constraints{ .max_speed = 180_deg_per_s }
+            );
+            return true;
+        }
+        return false;
+    }
 
 
     void pid_to_point( vec2 target, const pid_to_point_params &params=pid_to_point_params{}, const strafe_constraints &constraints=strafe_constraints{} ) {
