@@ -1,16 +1,29 @@
 #pragma once
 
+#include <random> // for ball sim
 #include <vector>
 
 #include <frc/geometry/Pose3d.h>
 #include <frc/smartdashboard/SmartDashboard.h>
 
 #include "dave/vector.hpp"
+#include "dave/units_common.hpp"
+#include "dave/filters/debouncer.hpp"
+
+#include "subsystems/shooter.hpp"
+#include "subsystems/swerve.hpp"
 
 std::vector<frc::Pose3d> simulated_balls_positions;
 std::vector<vec3> ball_vels;
 
-void sim_shoot_ball( vec3 origin, vec3 velocity ) {
+debouncer feed_start_delay = debouncer::rising_edge( 200_ms );
+
+int randi( int min, int max ) {
+    // Formula for inclusive bounds [min, max]
+    return min + std::rand() % (max - min + 1);
+}
+
+void sim_spawn_ball( vec3 origin, vec3 velocity ) {
     static int balls_shot = 0;
     ++balls_shot;
     frc::SmartDashboard::PutNumber( "ballz shot", balls_shot );
@@ -18,8 +31,40 @@ void sim_shoot_ball( vec3 origin, vec3 velocity ) {
     ball_vels.push_back( velocity );
 }
 
+// returns resultant flywheel rpm
+void sim_shoot_ball() {
+    units::radians_per_second_t Wi = shooter::get_flywheel_rpm();
+    units::meters_per_second_t Vi = 72_in / 1_s;
+
+    units::energy::joule_t j1 = k_ball_heft * Vi * Vi * 1.1; // times 1.1 because the motors are still applying torque while the ball is going through
+    units::energy::joule_t j2 = units::energy::joule_t{ k_flywheel_moi.value() * Wi.value() * Wi.value() };
+    auto a = ( j1 + j2 );
+    auto b = ( k_flywheel_moi + ( k_ball_heft * k_flywheel_radius * k_flywheel_radius ) );
+    auto Wf = units::math::sqrt( a / b );
+
+    units::meters_per_second_t ball_vel = 0.9 * ( Wf * k_flywheel_radius );
+
+    vec3 shot_velocity = vec3{ ball_vel.value(), 0, 0 }
+        .rotated_around_y( -shooter::get_hood_angle() )
+        .rotated_around_z( shooter::get_owl_angle() + swerve::get_heading() );
+
+    sim_spawn_ball( vec3{ swerve::get_vec2(), 0.45 }, shot_velocity + vec3{ swerve::get_field_speeds().xy_output } );
+
+    shooter::sim_set_flywheel_rpm( 1_rad * Wf);
+}
+
+
 void simulate_balls() {
     static int scored = 0;
+    static int next_ball_delay = 10;
+
+    feed_start_delay.calculate( shooter::wants_ballz() );
+
+    --next_ball_delay;
+    if( next_ball_delay <= 0 && feed_start_delay ) {
+        next_ball_delay = randi( 6, 10 );
+        sim_shoot_ball();
+    }
 
     for( int i=0; i < simulated_balls_positions.size(); ++i ) {
         vec3 pos = simulated_balls_positions[i].Translation();

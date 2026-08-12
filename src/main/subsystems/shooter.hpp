@@ -1,13 +1,9 @@
 #pragma once
 
-#include <random> // for ball sim
-
 #include <frc/smartdashboard/SmartDashboard.h>
 
 #include "dave/ctre_common.hpp"
 #include "dave/units_common.hpp"
-
-#include "ballz_sim.hpp"
 
 #include "dave/preferences.hpp"
 
@@ -97,7 +93,7 @@ namespace shooter {
     frc::sim::DCMotorSim flywheel_sim_model{
         frc::LinearSystemId::DCMotorSystem(
             frc::DCMotor::KrakenX44FOC(2),
-            0.0024_kg_sq_m,
+            k_flywheel_moi,
             flywheel_gear
         ),
         frc::DCMotor::KrakenX44FOC(2)
@@ -231,25 +227,8 @@ namespace shooter {
             && get_flywheel_rpm() > 1000_rpm;
     }
 
-    units::revolutions_per_minute_t random_rpm_drop() {
-        int min = 50;
-        int max = 150;
-
-        // Formula for inclusive bounds [min, max]
-        int random_num = min + std::rand() % (max - min + 1);
-
-        return units::revolutions_per_minute_t{ (double)random_num };
-    }
-
-    void sim_launch_ball() {
-        vec2 shot2d{ get_flywheel_speed().value(), get_hood_angle() };
-        vec2 shot_from_top = vec2{ shot2d.x, get_owl_angle() + swerve::get_heading() };
-
-        vec3 shot_field_space = vec3{ shot_from_top.x, shot_from_top.y, shot2d.y };
-
-        sim_shoot_ball( vec3{ swerve::get_vec2(), 0.45 }, shot_field_space * 0.8 + swerve::get_field_speeds().xy_output );
-
-        flywheel_sim_model.SetAngularVelocity( flywheel_sim_model.GetAngularVelocity() +  random_rpm_drop() ); // rpm drop is backwards because velocity is negative for some reason
+    void sim_set_flywheel_rpm( units::revolutions_per_minute_t flywheel_rpm ) {
+        flywheel_sim_model.SetAngularVelocity( -flywheel_rpm / flywheel_gear );
     }
 
     void handle_shot_output( vec2 target, bool stow_hood_override, bool idle_flywheel_override ) {
@@ -321,13 +300,6 @@ namespace shooter {
         }
 
         flywheel_slave.SetControl( flywheel_follow );
-
-        static int delay = 10;
-        --delay;
-        if( delay <= 0 && wants_ballz() ) {
-            delay = std::rand() % 5 + 5;
-            sim_launch_ball();
-        }
     }
 
     static void handle_sim( TalonFX &talon, frc::sim::DCMotorSim &sim_model, double gearing ) {
@@ -349,6 +321,8 @@ namespace shooter {
         handle_sim( owl, owl_sim_model, owl_gear );
         handle_sim( hood, hood_sim_model, hood_gear );
         handle_sim( flywheel_master, flywheel_sim_model, flywheel_gear );
+
+        frc::SmartDashboard::PutNumber( "flywheel_sim_rpm", units::revolutions_per_minute_t{flywheel_sim_model.GetAngularVelocity()}.value() );
 
     }
 

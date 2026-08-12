@@ -16,4 +16,6 @@
 
 #include <units/math.h>
 
+#include <units/moment_of_inertia.h>
+
 // using namespace units;

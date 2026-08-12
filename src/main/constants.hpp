@@ -33,6 +33,8 @@ constexpr units::degree_t k_hood_max = 80_deg;
 
 
 constexpr units::meter_t k_flywheel_radius = 2_in;
+constexpr units::kilogram_square_meter_t k_flywheel_moi = 2.05 * 0.00117056_kg_sq_m;
+constexpr units::kilogram_t k_ball_heft = 0.48_lb;
 
 constexpr shotmap_measurement k_hub_shotmap[] = {
     { 60_in,      76.0067_deg,     1500.0067_rpm },
