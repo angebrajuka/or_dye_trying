@@ -1,6 +1,8 @@
 #pragma once
 
 #include <frc/smartdashboard/SmartDashboard.h>
+#include <networktables/StructTopic.h>
+#include <frc/geometry/Pose3d.h>
 
 #include "dave/ctre_common.hpp"
 #include "dave/units_common.hpp"
@@ -195,7 +197,7 @@ namespace shooter {
     static shotmap& select_shotmap() {
         switch( current_state ) {
             case state::PASS:
-                return hub_shotmap; // TODO passing shotmap
+                return pass_shotmap;
             case state::STOW:
             case state::SCORE:
             case state::PRE_SCORE:
@@ -228,6 +230,7 @@ namespace shooter {
         the_shot *= rpm_drop_scalar;
         the_shot -= swerve_speeds * 1.15;
         the_shot /= rpm_drop_scalar;
+        // TODO prevent the turret from trying to shoot backwards? idk maybe not, it does kinda work tho...
 
         return the_shot;
     }
@@ -242,8 +245,12 @@ namespace shooter {
         flywheel_sim_model.SetAngularVelocity( -flywheel_rpm );
     }
 
+    static nt::StructPublisher<frc::Pose3d> tttarget = nt::NetworkTableInstance::GetDefault()
+        .GetStructTopic<frc::Pose3d>( "tttarget" ).Publish();
+
     void handle_shot_output( vec2 target, bool stow_hood_override, bool idle_flywheel_override ) {
         frc::SmartDashboard::PutNumber( "shooter/target_dist", ( swerve::get_vec2() - target ).length() / 0.0254 );
+        tttarget.Set( frc::Pose3d{ vec3{ target, current_state == state::SCORE ? 2 : 0.05 }.t(), frc::Rotation3d{ 0_deg, -90_deg, 0_deg } } );
 
         vec3 the_shot = calculate_shot( target );
 
@@ -313,7 +320,7 @@ namespace shooter {
                 if( std::abs( option2.y - me.y ) < std::abs( pass_point.y - me.y ) ) {
                     pass_point = option2;
                 }
-                handle_shot_output( pass_point, true, false );
+                handle_shot_output( pass_point, false, false );
             } break;
 
             case state::SCORE:

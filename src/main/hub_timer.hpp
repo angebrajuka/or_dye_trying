@@ -55,15 +55,15 @@ namespace hub_timer {
     }
 
     bool should_score() {
-        return is_hub_active() || is_hub_active( prefire );
+        return !has_game_specific_message || is_hub_active() || is_hub_active( prefire );
     }
 
     bool should_prerev_to_score() {
-        return is_hub_active( prefire + 1_s );
+        return !has_game_specific_message || is_hub_active( prefire + 1_s );
     }
 
     bool should_pass() {
-        return !is_hub_active() && !is_hub_active( 6_s + prefire );
+        return !has_game_specific_message || ( !is_hub_active() && !is_hub_active( 6_s + prefire ) );
     }
 
     units::second_t time_left_in_shift() {

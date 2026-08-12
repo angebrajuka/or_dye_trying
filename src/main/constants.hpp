@@ -58,15 +58,30 @@ constexpr shotmap_measurement k_hub_shotmap[] = {
 constexpr auto k_hub_shotmap_trim = 0_rpm;
 
 constexpr shotmap_measurement k_pass_shotmap[] = {
-    { 60_in,      76.0067_deg,     1500.0067_rpm },
-    { 210_in,     69.0067_deg,     2200.0067_rpm }, // TODO fill
+    {  72_in,   60.7_deg,   1067_rpm },
+    {  96_in,   60.7_deg,   1120_rpm },
+    { 120_in,   60.7_deg,   1267_rpm },
+    { 144_in,   60.7_deg,   1400_rpm },
+    { 168_in,   60.7_deg,   1540_rpm },
+    { 192_in,   60.7_deg,   1650_rpm },
+    { 216_in,   60.7_deg,   1760_rpm },
+    { 240_in,   60.7_deg,   1860_rpm },
+    { 264_in,   60.7_deg,   1970_rpm },
+    { 288_in,   60.7_deg,   2030_rpm },
+    { 312_in,   60.7_deg,   2130_rpm },
+    { 336_in,   60.7_deg,   2230_rpm },
+    // BLUE BUMP HERE ISH
+    { 360_in,   56.7_deg,   2230_rpm },
+    { 384_in,   56.7_deg,   2300_rpm },
+    { 408_in,   56.7_deg,   2370_rpm },
+    { 564_in,   56.7_deg,   2702_rpm },
 };
 constexpr auto k_pass_shotmap_trim = 0_rpm;
 
 
 
 const blue_vec2 k_hub{ 4.641, 4.023 };
-const blue_vec2 k_pass_point_1{ 2.54, 6.9 }, k_pass_point_2{ 2.54, 1.136 };
+const blue_vec2 k_pass_point_1{ 2.54, 6.20 }, k_pass_point_2{ 2.54, 1.836 };
 
 const rectangle_zone k_red_depot_trench{ vec2{11.6, 0.0}, vec2{12.27, 1.25} }, k_red_outpost_trench{ vec2{11.6, 6.786}, vec2{12.27, 8.036} };
 const rectangle_zone k_blue_depot_trench{ vec2{4.271, 6.786}, vec2{4.941, 8.036} }, k_blue_outpost_trench{ vec2{4.271, 0.0}, vec2{4.941, 1.25} };
