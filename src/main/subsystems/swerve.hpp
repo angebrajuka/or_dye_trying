@@ -82,6 +82,7 @@ namespace swerve {
     // state
     static bool swerve_enabled = true;
     static swerve_lowlevel::SwerveDriveState swerve_synced_state;
+    bool sotm_throttle = false;
 
     // closed loop
     static pid heading_snap_pid{ k_control_dts };
@@ -204,6 +205,8 @@ namespace swerve {
     void handle_states() {
         auto &hardware = swerve_hardware();
 
+        vec2 pose = get_vec2();
+
         switch( active_strafe_mode ) {
 
             case strafe_mode::X_LOCK: {
@@ -243,8 +246,6 @@ namespace swerve {
                 // TODO lookahead based on max accel?
                 constexpr double lookahead_m = 0.6;
 
-                vec2 pose = get_vec2();
-
                 vec2 pose_to_target = ( pid_to_point_target - pose );
                 vec2 parallel_diff = pose_to_target.projected_onto( pid_line_direction );
                 vec2 cross_track = pose_to_target - parallel_diff;
@@ -268,8 +269,6 @@ namespace swerve {
             case strafe_mode::PID_ARC: {
                 // TODO lookahead based on max accel?
                 constexpr double lookahead_m = 0.6;
-
-                vec2 pose = get_vec2();
 
                 double arc_radius = ( pid_arc_center - pid_to_point_target ).length();
                 vec2 center_to_target = pid_to_point_target - pid_arc_center;
@@ -335,7 +334,6 @@ namespace swerve {
 
             case turn_mode::FACE_TARGET: {
 
-                vec2 pose = get_vec2();
                 vec2 towards_target = snap_target - pose;
                 vec2 speeds = get_field_speeds().xy_output;
                 heading_snap_target = towards_target.theta() + snap_target_offset;
@@ -401,6 +399,15 @@ namespace swerve {
         double max_xy_output = clamp_output( xy_out.length(), strafe_speed_percent, active_strafe_constraints.max_speed / hardware.strafe_freespeed, 1.0 );
         xy_out = xy_out.clamped( max_xy_output );
 
+        // sotm speed clamp (only for HUB)
+        if( sotm_throttle ) {
+            vec2 towards_hub = k_hub - pose;
+            double dot = towards_hub.hat().dot( xy_out.hat() );
+            constexpr double ideal_dot = 0.1;
+
+            xy_out = xy_out.clamped( remap( 1 - std::abs( dot - ideal_dot ), 0, 1 + ideal_dot, dot > ideal_dot ? 0.35 : 0.7, 1.0 ) );
+        }
+
         // apply max turn speed constraint
         double omega_speed_percent = (double)( get_heading_rate() / hardware.omega_freespeed );
         double max_speed_percent = active_turn_constraints.max_speed / hardware.omega_freespeed;
@@ -421,9 +428,13 @@ namespace swerve {
 
         } else {
 
+            auto max_accel = active_strafe_constraints.max_accel;
+            if( sotm_throttle && max_accel > 10_mps_sq ) {
+                max_accel = 10_mps_sq;
+            }
             hardware.set_control( swerve_request{
                 .target_output = field_relative_output{ xy_out, omega_out },
-                .max_linear_accel = active_strafe_constraints.max_accel,
+                .max_linear_accel = max_accel,
                 .max_angular_accel = active_turn_constraints.max_accel,
                 .turn_bias = 0.5 + turn_desaturation_bias - strafe_desaturation_bias,
                 .center_of_rotation = center_of_turning,

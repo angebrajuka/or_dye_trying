@@ -188,6 +188,8 @@ namespace shooter {
                 current_state = state::STOW;
             } break;
         }
+
+        swerve::sotm_throttle = ( current_state == state::PRE_SCORE || current_state == state::SCORE );
     }
 
     static shotmap& select_shotmap() {
@@ -270,7 +272,17 @@ namespace shooter {
         owl.SetControl( owl_request.WithPosition( target_theta ).WithVelocity( -swerve::get_heading_rate() + units::radians_per_second_t{ ff } ) );
 
         vec2 shot_2d{ the_shot.xy().length(), the_shot.z };
-        hood.SetControl( hood_request.WithPosition( stow_hood_override ? units::radian_t{k_hood_max} : shot_2d.theta() ) );
+        auto target_hood_theta = shot_2d.theta();
+        hood.SetControl( hood_request.WithPosition( stow_hood_override ? units::radian_t{k_hood_max} : target_hood_theta ) );
+
+        frc::SmartDashboard::PutBoolean( "out of hood range", ( target_hood_theta > k_hood_max || target_hood_theta < k_hood_min ) );
+        auto v = 0_deg;
+        if( target_hood_theta > k_hood_max ) {
+            v = target_hood_theta - k_hood_max;
+        } else if( target_hood_theta < k_hood_min ) {
+            v = k_hood_min - target_hood_theta;
+        }
+        frc::SmartDashboard::PutNumber( "hood overrequest", v.value() );
 
         if( idle_flywheel_override ) {
             flywheel_master.SetControl( flywheel_idle_request );
