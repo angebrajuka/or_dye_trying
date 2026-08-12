@@ -51,6 +51,10 @@ void robot_init() {
     leds::init();
 
     stats_tracking::stats_init();
+
+    if( frc::RobotBase::IsSimulation() ) {
+        sim_init();
+    }
 }
 
 

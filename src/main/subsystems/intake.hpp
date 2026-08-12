@@ -78,11 +78,6 @@ namespace intake {
 
         ctre::phoenix6::BaseStatusSignal::SetUpdateFrequencyForAll( 250_Hz, roller_current, roller_voltage );
         ctre::phoenix6::BaseStatusSignal::SetUpdateFrequencyForAll( 100_Hz, roller_vel, pivot_pos, pivot_vel, pivot_current );
-
-        if( frc::RobotBase::IsSimulation() ) {
-            auto& talonFXSim = pivot.GetSimState();
-            talonFXSim.SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
-        }
     }
 
     void read_inputs() {

@@ -80,17 +80,6 @@ namespace shooter {
         configure( hood, cfg::shooter::hood_config );
         configure( flywheel_master, cfg::shooter::lower_flywheel_config );
         configure( flywheel_slave, cfg::shooter::upper_flywheel_config );
-
-        if( frc::RobotBase::IsSimulation() ) {
-            auto& owl_talonFXSim = owl.GetSimState();
-            owl_talonFXSim.SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
-
-            auto& hood_talonFXSim = hood.GetSimState();
-            hood_talonFXSim.SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
-
-            auto& wheel_talonFXSim = flywheel_master.GetSimState();
-            wheel_talonFXSim.SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
-        }
     }
 
     void set_intention( intention intent ) {

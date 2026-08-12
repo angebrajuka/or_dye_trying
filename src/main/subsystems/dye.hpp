@@ -43,11 +43,6 @@ namespace dye {
     void init() {
         configure( master, cfg::dye::motor_config );
         configure( slave, cfg::dye::motor_config );
-
-        if( frc::RobotBase::IsSimulation() ) {
-            auto& talonFXSim = master.GetSimState();
-            talonFXSim.SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
-        }
     }
 
     void read_inputs() {

@@ -79,6 +79,14 @@ static void handle_sim_talon( ctre::phoenix6::sim::TalonFXSimState &talonFXSim, 
     talonFXSim.SetRotorVelocity( gearing * sim_model.GetAngularVelocity());
 }
 
+void sim_init() {
+    shooter::get_owl_sim().SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
+    shooter::get_hood_sim().SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
+    shooter::get_flywheel_sim().SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
+    intake::get_pivot_sim().SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
+    dye::get_motor_sim().SetMotorType( ctre::phoenix6::sim::TalonFXSimState::MotorType::KrakenX44 );
+}
+
 void sim_periodic() {
 
     handle_sim_talon( shooter::get_owl_sim(), owl_sim_model, owl_gear );
