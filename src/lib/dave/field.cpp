@@ -182,6 +182,19 @@ bool rectangle_zone::almost_contains_line( vec2 line_start, vec2 line_end, vec2 
     return rectangle_zone{ start - extra_tolerance, end + extra_tolerance }.contains_line( line_start, line_end );
 }
 
+rectangle_zone rectangle_zone::mirrored_x() const {
+    return rectangle_zone{ vec2{ field::field_size.x - end.x, start.y }, vec2{ field::field_size.x - start.x, end.y } };
+}
+
+rectangle_zone rectangle_zone::mirrored_y() const {
+    return rectangle_zone{ vec2{ start.x, field::field_size.y - end.y }, vec2{ end.x, field::field_size.y - start.y } };
+}
+
+vec2 rectangle_zone::size() const {
+    return end - start;
+}
+
+
 
 bool zone::contains( vec2 position ) const {
     for( auto &rect : zones ) {

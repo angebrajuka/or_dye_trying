@@ -278,22 +278,6 @@ namespace swerve {
         active_turn_mode = turn_mode::JOYSTICK;
     }
 
-    bool right_stick_snap() {
-        auto right_stick = oi::get_right_stick_driver();
-        if( right_stick.length() > 0.5 ) {
-            vec2 snap_dir = right_stick.closest_from({ vec2{1,0}, vec2{0,1}, vec2{-1,0}, vec2{0,-1} });
-            if( field::is_bot_red() ) {
-                snap_dir *= -1;
-            }
-            snap_heading( snap_dir.theta(),
-                swerve::heading_snap_params{}
-                //swerve::turn_constraints{ .max_speed = 180_deg_per_s }
-            );
-            return true;
-        }
-        return false;
-    }
-
 
     void pid_to_point( vec2 target, const pid_to_point_params &params=pid_to_point_params{}, const strafe_constraints &constraints=strafe_constraints{} ) {
         if( active_strafe_mode != strafe_mode::PID_TO_POINT || ( target - pid_to_point_target ).length_squared() > 1 ) {
@@ -346,6 +330,22 @@ namespace swerve {
         snap_target_offset = offset;
         active_snap_params = params;
         active_turn_constraints = constraints;
+    }
+
+    bool right_stick_snap() {
+        auto right_stick = oi::get_right_stick_driver();
+        if( right_stick.length() > 0.5 ) {
+            vec2 snap_dir = right_stick.closest_from({ vec2{1,0}, vec2{0,1}, vec2{-1,0}, vec2{0,-1} });
+            if( field::is_bot_red() ) {
+                snap_dir *= -1;
+            }
+            snap_heading( snap_dir.theta(),
+                swerve::heading_snap_params{}
+                //swerve::turn_constraints{ .max_speed = 180_deg_per_s }
+            );
+            return true;
+        }
+        return false;
     }
 
     void read_inputs() {

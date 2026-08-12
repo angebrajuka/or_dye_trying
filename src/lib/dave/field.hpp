@@ -95,6 +95,10 @@ struct rectangle_zone {
     bool almost_contains( vec2 position, vec2 extra_tolerance ) const;
     bool contains_line( vec2 line_start, vec2 line_end ) const;
     bool almost_contains_line( vec2 line_start, vec2 line_end, vec2 extra_tolerance ) const;
+    vec2 size() const;
+
+    rectangle_zone mirrored_x() const;
+    rectangle_zone mirrored_y() const;
 };
 
 

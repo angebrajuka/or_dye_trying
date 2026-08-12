@@ -34,7 +34,6 @@ static schedulable *auto_routine = nullptr;
 
 frc::PowerDistribution PDH{ 1, frc::PowerDistribution::ModuleType::kRev };
 
-
 void robot_init() {
     bool is_comp_bot = frc::RobotController::GetSerialNumber() != PRAC_BOT_SRL_NUMBER || frc::RobotBase::IsSimulation();
     frc::SmartDashboard::PutBoolean( "health/is_comp", is_comp_bot );
@@ -85,11 +84,28 @@ void teleop_periodic() {
         intake::set_intention( intake::intention::IDLE );
     }
 
-    if( oi::get_left_stick_driver().length_squared() > 0.001 ) {
+    vec2 swerve_pos = swerve::get_vec2();
+    vec2 swerve_pos_future = swerve::get_vec2() + swerve::get_field_speeds().xy_output * 0.3;
+    bool any_assist = false;
+    vec2 alliance_adjusted_stick = oi::get_left_stick_driver();
+    if( field::is_bot_red() ) {
+        alliance_adjusted_stick *= -1;
+    }
+    for( auto &assist : k_trench_assists ) {
+        if( assist.active_area.contains_line( swerve_pos, swerve_pos_future ) && alliance_adjusted_stick.hat().dot( assist.active_joystick_direction ) > 0.87 ) {
+            any_assist = true;
+            vec2 assist_direction = vec2{ assist.active_joystick_direction.x, 0 }.hat();
+            vec2 target = ( assist.active_area.start + assist.active_area.end ) / 2 + ( assist_direction * assist.active_area.size().y );
+            swerve::pid_line( target, assist_direction );
+            break;
+        }
+    }
+
+    if( !any_assist && oi::get_left_stick_driver().length_squared() > 0.001 ) {
         swerve::strafe_tele();
     }
 
-    if( std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
+    if( !any_assist && std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
         swerve::turn_tele();
     }
 }
