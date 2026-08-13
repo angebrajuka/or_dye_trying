@@ -72,6 +72,7 @@ void teleop_periodic() {
     bool vomit_button = oi::xbox_driver.GetRightBumperButton();
     bool enable_shooter_button = oi::xbox_driver.GetLeftTriggerAxis() > 0.5;
     bool disable_shooter_button = oi::xbox_driver.GetLeftBumperButton();
+    bool intake_1114 = oi::xbox_driver.GetAButton();
 
     if( enable_shooter_button ) {
         shooter::set_intention( shooter::intention::AUTO );
@@ -120,12 +121,19 @@ void teleop_periodic() {
         swerve::strafe_tele();
     }
 
+    swerve::intake_throttle = intake_1114;
+
     if( !assisting ) {
         if( oi::get_left_stick_driver().length_squared() > 0.001 ) {
             swerve::strafe_tele();
         }
 
-        if( std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
+        if( intake_1114 && oi::get_left_stick_driver().length_squared() > 0.001 ) {
+            auto target = alliance_adjusted_stick.theta();
+            auto current = swerve::get_heading();
+            double  abs_err = units::math::abs( wrap_angle( target - current ) ).value();
+            swerve::snap_heading( target, swerve::heading_snap_params{ .desaturation_bias=0.15, .center_of_turning=vec2{ abs_err < PI/2.0 ? 1.67 : 0, 0 } }, swerve::turn_constraints{ .max_speed=180_deg_per_s, .max_accel=600_deg_per_s_sq } );
+        } else if( std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
             swerve::turn_tele();
         }
     }

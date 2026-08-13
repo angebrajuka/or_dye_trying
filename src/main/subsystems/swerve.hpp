@@ -37,7 +37,6 @@ namespace swerve {
         FACE_TARGET, // look at target coordinates
         PID_SPEED, // pid velocity on turn speed
         STTBOLLS, // some turning thing based on limelight stuff
-        FACE_STRAFE_DIR, // thanks, 1114
     };
 
     struct strafe_constraints {
@@ -64,6 +63,7 @@ namespace swerve {
         units::radian_t deadzone=1.0_deg;
         gain_slot slot = SLOT_0;
         double desaturation_bias = -0.15;
+        vec2 center_of_turning = vec2::zero;
     };
 
     // request data
@@ -86,6 +86,7 @@ namespace swerve {
     static bool swerve_enabled = true;
     static swerve_lowlevel::SwerveDriveState swerve_synced_state;
     bool sotm_throttle = false;
+    bool intake_throttle = false;
     static debouncer turn_input_zeroed = debouncer::rising_edge( 300_ms );
 
     // closed loop
@@ -387,6 +388,9 @@ namespace swerve {
                     stick *= -1;
                 }
                 xy_out = stick * scale;
+                if( intake_throttle ) {
+                    xy_out *= 0.67;
+                }
                 active_strafe_constraints.max_accel = 17.5_mps_sq * (double)teleop_torque;
                 active_strafe_constraints.max_speed = 4.5_mps;
             } break;
@@ -527,7 +531,7 @@ namespace swerve {
                 }
 
                 turn_desaturation_bias = active_snap_params.desaturation_bias;
-                center_of_turning = vec2::zero;
+                center_of_turning = active_snap_params.center_of_turning;
 
             } break;
 
@@ -540,14 +544,6 @@ namespace swerve {
             } break;
 
             case turn_mode::STTBOLLS: {
-                // TODO
-                active_turn_constraints = turn_constraints{};
-                omega_out = 0.0;
-                turn_desaturation_bias = 0.0;
-                center_of_turning = vec2::zero;
-            } break;
-
-            case turn_mode::FACE_STRAFE_DIR: {
                 // TODO
                 active_turn_constraints = turn_constraints{};
                 omega_out = 0.0;
