@@ -87,6 +87,7 @@ namespace swerve {
     static swerve_lowlevel::SwerveDriveState swerve_synced_state;
     bool sotm_throttle = false;
     bool intake_throttle = false;
+    static vec2 joystick_strafe_input;
     static debouncer turn_input_zeroed = debouncer::rising_edge( 300_ms );
 
     // closed loop
@@ -127,6 +128,13 @@ namespace swerve {
     }
 
 
+    vec2 get_joystick_strafe() {
+        return joystick_strafe_input;
+    }
+
+    bool is_joystick_strafe() {
+        return get_joystick_strafe().length_squared() > 0.000001;
+    }
 
     frc::Pose2d get_pose() {
         return swerve_synced_state.Pose;
@@ -353,9 +361,35 @@ namespace swerve {
         return false;
     }
 
+    // thanks, Kaleb
+    void intake_1114() {
+        if( !is_joystick_strafe() ) {
+            strafe_idle();
+            turn_idle();
+            return;
+        }
+        auto target = joystick_strafe_input.theta();
+        auto current = get_heading();
+        double err = wrap_angle( target - current ).value();
+        double abs_err = std::abs( err );
+
+        snap_heading( target, heading_snap_params{ .center_of_turning=vec2{ abs_err < PI/4 ? 1.67 : 0, std::clamp( err*3, -1.0, 1.0 ) } }, turn_constraints{ .max_speed=180_deg_per_s, .max_accel=900_deg_per_s_sq } );
+
+        if( abs_err > PI/4 ) {
+            strafe_idle();
+        } else {
+            strafe_openloop( joystick_strafe_input * (double)teleop_strafe_speed );
+        }
+
+    }
+
     void read_inputs() {
         swerve_synced_state = swerve_hardware().GetState();
         swerve_hardware().refresh_pigeon_signals();
+        joystick_strafe_input = oi::get_left_stick_driver( DEFAULT_DEADBAND, oi::input_shaping_function::CUSTOM );
+        if( field::is_bot_red() ) {
+            joystick_strafe_input *= -1;
+        }
         turn_input_zeroed.calculate( std::abs( get_teleop_turn_input() ) < 0.001 );
     }
 
@@ -383,11 +417,7 @@ namespace swerve {
 
             case strafe_mode::JOYSTICK: {
                 double scale = teleop_strafe_speed;
-                vec2 stick = oi::get_left_stick_driver( DEFAULT_DEADBAND, oi::input_shaping_function::CUSTOM );
-                if( field::is_bot_red() ) {
-                    stick *= -1;
-                }
-                xy_out = stick * scale;
+                xy_out = joystick_strafe_input * scale;
                 if( intake_throttle ) {
                     xy_out *= 0.67;
                 }

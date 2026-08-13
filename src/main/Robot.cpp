@@ -22,6 +22,7 @@
 #include "subsystems/leds.hpp"
 
 #include "hub_timer.hpp"
+#include "trench_assist.hpp"
 
 #include "sim.hpp"
 
@@ -73,6 +74,8 @@ void teleop_periodic() {
     bool enable_shooter_button = oi::xbox_driver.GetLeftTriggerAxis() > 0.5;
     bool disable_shooter_button = oi::xbox_driver.GetLeftBumperButton();
     bool intake_1114 = oi::xbox_driver.GetAButton();
+    bool was_intake_1114 = oi::xbox_driver.GetAButtonReleased();
+
 
     if( enable_shooter_button ) {
         shooter::set_intention( shooter::intention::AUTO );
@@ -89,52 +92,31 @@ void teleop_periodic() {
         intake::set_intention( intake::intention::IDLE );
     }
 
-    // TRENCH ASSIST
-    static bool assisting = false;
-    vec2 alliance_adjusted_stick = oi::get_left_stick_driver();
-    if( field::is_bot_red() ) {
-        alliance_adjusted_stick *= -1;
-    }
-    if( alliance_adjusted_stick.length() > 0.001 && !intake_button ) {
-        vec2 swerve_pos = swerve::get_vec2();
-        vec2 swerve_pos_future = swerve::get_vec2() + swerve::get_field_speeds().xy_output * 0.3;
-        bool flag = false;
-        for( auto &base_assist : k_trench_assists ) {
-            for( auto &assist : { base_assist, base_assist.mirrored_x(), base_assist.mirrored_y(), base_assist.mirrored_x().mirrored_y() } ) {
-                if( assist.active_area.contains_line( swerve_pos, swerve_pos_future ) && alliance_adjusted_stick.hat().dot( assist.active_joystick_direction ) > 0.85 ) {
-                    flag = true;
-                    assisting = true;
-                    vec2 assist_direction = vec2{ assist.active_joystick_direction.x, 0 }.hat();
-                    swerve::snap_closest_90();
-                    vec2 target = ( assist.active_area.start + assist.active_area.end ) / 2 + ( assist_direction * 100 ) - vec2{ 0.1100, swerve::heading_snap_target };
-                    swerve::pid_line( target, assist_direction, swerve::pid_to_point_params{}, swerve::strafe_constraints{ .max_speed=alliance_adjusted_stick.length() * swerve::swerve_hardware().strafe_freespeed } );
-                    break;
-                }
-            }
-        }
-        if( assisting && !flag ) {
-            assisting = false;
-            swerve::strafe_tele();
-        }
-    } else if( assisting ) {
-        assisting = false;
-        swerve::strafe_tele();
-    }
+    do_trench_assist( intake_button );
 
     swerve::intake_throttle = intake_1114;
 
-    if( !assisting ) {
-        if( oi::get_left_stick_driver().length_squared() > 0.001 ) {
-            swerve::strafe_tele();
-        }
+    if( !is_trench_assisting() ) {
 
-        if( intake_1114 && oi::get_left_stick_driver().length_squared() > 0.001 ) {
-            auto target = alliance_adjusted_stick.theta();
-            auto current = swerve::get_heading();
-            double  abs_err = units::math::abs( wrap_angle( target - current ) ).value();
-            swerve::snap_heading( target, swerve::heading_snap_params{ .desaturation_bias=0.15, .center_of_turning=vec2{ abs_err < PI/2.0 ? 1.67 : 0, 0 } }, swerve::turn_constraints{ .max_speed=180_deg_per_s, .max_accel=600_deg_per_s_sq } );
-        } else if( std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
-            swerve::turn_tele();
+        if( intake_1114 ) {
+
+            swerve::intake_1114();
+
+        } else {
+
+            if( was_intake_1114 ) {
+                swerve::strafe_idle();
+                swerve::turn_idle();
+            }
+
+            if( swerve::is_joystick_strafe() ) {
+                swerve::strafe_tele();
+            }
+
+            if( std::abs( swerve::get_teleop_turn_input() ) > 0.001 ) {
+                swerve::turn_tele();
+            }
+
         }
     }
 }
