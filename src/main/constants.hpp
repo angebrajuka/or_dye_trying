@@ -111,7 +111,7 @@ struct trench_assist {
 };
 
 // red depot
-trench_assist k_assist_1{ rectangle_zone{ vec2{10.4, 0}, vec2{12.8, 1.3} }, vec2{2, -1}.hat() };
-trench_assist k_assist_2{ rectangle_zone{ vec2{11.0, 0}, vec2{13.4, 1.3} }, vec2{-2, -1}.hat() };
+trench_assist k_assist_1{ rectangle_zone{ vec2{10.4, 0}, vec2{12.8, 1.3} }, vec2{5, -1}.hat() };
+trench_assist k_assist_2{ rectangle_zone{ vec2{11.0, 0}, vec2{13.4, 1.3} }, vec2{-5, -1}.hat() };
 
 std::array<trench_assist, 2> k_trench_assists = { k_assist_1, k_assist_2 };

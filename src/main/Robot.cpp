@@ -89,26 +89,35 @@ void teleop_periodic() {
     }
 
     // TRENCH ASSIST
-    bool assisting = false;
+    static bool assisting = false;
     vec2 alliance_adjusted_stick = oi::get_left_stick_driver();
     if( field::is_bot_red() ) {
         alliance_adjusted_stick *= -1;
     }
-    if( alliance_adjusted_stick.length() > 0.3 && ! intake_button ) {
+    if( alliance_adjusted_stick.length() > 0.001 && !intake_button ) {
         vec2 swerve_pos = swerve::get_vec2();
         vec2 swerve_pos_future = swerve::get_vec2() + swerve::get_field_speeds().xy_output * 0.3;
+        bool flag = false;
         for( auto &base_assist : k_trench_assists ) {
             for( auto &assist : { base_assist, base_assist.mirrored_x(), base_assist.mirrored_y(), base_assist.mirrored_x().mirrored_y() } ) {
                 if( assist.active_area.contains_line( swerve_pos, swerve_pos_future ) && alliance_adjusted_stick.hat().dot( assist.active_joystick_direction ) > 0.85 ) {
+                    flag = true;
                     assisting = true;
                     vec2 assist_direction = vec2{ assist.active_joystick_direction.x, 0 }.hat();
-                    vec2 target = ( assist.active_area.start + assist.active_area.end ) / 2 + ( assist_direction * assist.active_area.size().y );
-                    swerve::pid_line( target, assist_direction, swerve::pid_to_point_params{ .feedforward=0.1 }, swerve::strafe_constraints{ .max_speed=alliance_adjusted_stick.length() * swerve::swerve_hardware().strafe_freespeed } );
                     swerve::snap_closest_90();
+                    vec2 target = ( assist.active_area.start + assist.active_area.end ) / 2 + ( assist_direction * 100 ) - vec2{ 0.1100, swerve::heading_snap_target };
+                    swerve::pid_line( target, assist_direction, swerve::pid_to_point_params{}, swerve::strafe_constraints{ .max_speed=alliance_adjusted_stick.length() * swerve::swerve_hardware().strafe_freespeed } );
                     break;
                 }
             }
         }
+        if( assisting && !flag ) {
+            assisting = false;
+            swerve::strafe_tele();
+        }
+    } else if( assisting ) {
+        assisting = false;
+        swerve::strafe_tele();
     }
 
     if( !assisting ) {
