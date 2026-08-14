@@ -593,7 +593,7 @@ namespace swerve {
         xy_out = xy_out.clamped( max_xy_output );
 
         // sotm speed clamp (only for HUB)
-        if( sotm_throttle ) {
+        if( frc::DriverStation::IsTeleop() && sotm_throttle ) {
             vec2 towards_hub = k_hub - pose;
             double dot = towards_hub.hat().dot( xy_out.hat() );
             constexpr double ideal_dot = 0.3683;
@@ -629,7 +629,7 @@ namespace swerve {
         } else {
 
             auto max_accel = active_strafe_constraints.max_accel;
-            if( sotm_throttle && max_accel > 10_mps_sq ) {
+            if( frc::DriverStation::IsTeleop() && sotm_throttle && max_accel > 10_mps_sq ) {
                 max_accel = 10_mps_sq;
             }
             hardware.set_control( swerve_request{
@@ -656,5 +656,6 @@ namespace swerve {
             }
         }
         frc::SmartDashboard::PutBoolean( "health/drive_temperature_warning", chillin_like_a_villan );
+        frc::SmartDashboard::PutNumber( "info/drive_speed", get_field_speeds().xy_output.length() );
     }
 }
