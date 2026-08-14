@@ -373,13 +373,13 @@ namespace swerve {
         double err = wrap_angle( target - current ).value();
         double abs_err = std::abs( err );
 
-        snap_heading( target, heading_snap_params{ .center_of_turning=vec2{ abs_err < PI/4 ? 1.67 : 0, std::clamp( err*3, -1.0, 1.0 ) } }, turn_constraints{ .max_speed=180_deg_per_s, .max_accel=900_deg_per_s_sq } );
+        snap_heading( target, heading_snap_params{ .center_of_turning=vec2{ 0.467, std::clamp( err*67, -1.0, 1.0 ) } }, turn_constraints{ .max_speed=420_deg_per_s * joystick_strafe_input.length(), .max_accel=900_deg_per_s_sq } );
 
-        if( abs_err > PI/4 ) {
-            strafe_idle();
-        } else {
-            strafe_openloop( joystick_strafe_input * (double)teleop_strafe_speed );
+        double strafe_scale = 0;
+        if( abs_err < PI/3 ) {
+            strafe_scale = remap( abs_err, 0, PI/3, 1, 0 );
         }
+        strafe_openloop( joystick_strafe_input * (double)teleop_strafe_speed * strafe_scale );
 
     }
 

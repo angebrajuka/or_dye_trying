@@ -92,7 +92,7 @@ void teleop_periodic() {
         intake::set_intention( intake::intention::IDLE );
     }
 
-    do_trench_assist( intake_button );
+    do_trench_assist( intake_button || intake_1114 );
 
     swerve::intake_throttle = intake_1114;
 

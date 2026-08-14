@@ -214,7 +214,7 @@ namespace cfg {
 
     namespace swerve {
         pid_config heading_snap_cfg = {
-            .slot0{ .kGain = 0.8, .kI = 0.0, .kD = 0.067, .kV = 0.12 },
+            .slot0{ .kGain = 1.967, .kI = 0.0, .kD = 0.0467, .kV = 0.12 },
             .continuous = true, .min_input = -PI, .max_input = PI
         };
 
